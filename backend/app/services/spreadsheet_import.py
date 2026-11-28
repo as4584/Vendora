@@ -498,6 +498,8 @@ def _find_matrix_product_name(
                 continue
             if normalized == "total" or _BLOCK_PRICE_CELL.match(candidate):
                 continue
+            if not re.search(r"[^\W\d_]", candidate):  # "80", "5+", "$80": not a name
+                continue
             return candidate, row_idx + 1, col + 1
     return None, None, None
 
@@ -682,12 +684,22 @@ def _split_name_price(name: str) -> tuple[str, str | None]:
 def _find_block_price(
     table_rows: list[list[Any]], first_row_idx: int, header_idx: int, left_bound: int, right_bound: int,
 ) -> str | None:
-    """Card-grid sheets put the price anywhere in the card: under the name or in the Total slot."""
+    """Card-grid sheets put the price anywhere in the card: under the name or beside it.
+
+    Excel stores "$80" as the number 80 with a currency format, so a bare
+    number counts too, unless it is the count right after a "Total" label.
+    """
     for row in table_rows[max(0, first_row_idx): header_idx]:
         for col in range(left_bound, right_bound + 1):
+            value = row[col] if col < len(row) else None
             match = _BLOCK_PRICE_CELL.match(_non_empty(row, col))
             if match:
                 return match.group(1).replace(",", "")
+            # Under $10 is far more often a shoe size (7.5) than a price.
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 10:
+                if col > 0 and normalize_header(_non_empty(row, col - 1)) == "total":
+                    continue
+                return f"{value:g}" if float(value).is_integer() else f"{value:.2f}"
     return None
 
 
@@ -948,6 +960,20 @@ def _in_cell_picture_anchors(archive: zipfile.ZipFile, sheet_path: str) -> list[
     return out
 
 
+def _sheet_paths(archive: zipfile.ZipFile) -> list[str]:
+    """Worksheet parts in tab order (the same order openpyxl lists them)."""
+    try:
+        workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
+        rels = _rels(archive, "xl/_rels/workbook.xml.rels")
+    except (KeyError, ElementTree.ParseError):
+        return []
+    paths: list[str] = []
+    for sheet in workbook.findall("main:sheets/main:sheet", XLSX_NS):
+        target = rels.get(sheet.attrib.get(f"{{{XLSX_NS['r']}}}id"))
+        paths.append(_resolve_xlsx_relationship_path("xl/workbook.xml", target) if target else "")
+    return paths
+
+
 def _first_sheet_path(archive: zipfile.ZipFile) -> str:
     try:
         workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
@@ -962,6 +988,10 @@ def _first_sheet_path(archive: zipfile.ZipFile) -> str:
 
 
 def _xlsx_first_sheet_images(content: bytes | str, on_progress=None) -> list[EmbeddedImage]:
+    return _xlsx_sheet_images(content, 0, on_progress)
+
+
+def _xlsx_sheet_images(content: bytes | str, sheet_idx: int, on_progress=None) -> list[EmbeddedImage]:
     """Every picture on the first sheet, shrunk to a thumbnail one at a time.
 
     ``content`` is the file's bytes or its path on disk. ``on_progress(done,
@@ -972,7 +1002,11 @@ def _xlsx_first_sheet_images(content: bytes | str, on_progress=None) -> list[Emb
     except zipfile.BadZipFile:
         return []
     with archive:
-        sheet_path = _first_sheet_path(archive)
+        if sheet_idx == 0:
+            sheet_path = _first_sheet_path(archive)
+        else:
+            paths = _sheet_paths(archive)
+            sheet_path = paths[sheet_idx] if sheet_idx < len(paths) else ""
         if sheet_path not in archive.namelist():
             return []
         try:
@@ -1090,6 +1124,27 @@ def _table_rows_to_dicts(
     return [row for _, row in numbered]
 
 
+def _rows_from_workbook(workbook, images_for) -> list[dict[str, Any]]:
+    """Every tab that holds inventory, not just the first one.
+
+    Warehouse sheets keep one brand per tab, so stopping at the first
+    readable tab silently dropped most of the stock and its photos.
+    """
+    rows: list[dict[str, Any]] = []
+    last_error: HTTPException | None = None
+    for sheet_idx, sheet in enumerate(workbook.worksheets):
+        table_rows = [list(row) for row in sheet.iter_rows(values_only=True)]
+        if not any(any(cell not in (None, "") for cell in row) for row in table_rows):
+            continue
+        try:
+            rows.extend(_table_rows_to_dicts(table_rows, embedded_images=images_for(sheet_idx)))
+        except HTTPException as exc:
+            last_error = exc
+    if not rows and last_error:
+        raise last_error
+    return rows
+
+
 def rows_from_bytes(
     content: bytes, file_format: str, content_type: str | None = None, with_images: bool = True,
 ) -> list[dict[str, Any]]:
@@ -1114,21 +1169,12 @@ def rows_from_bytes(
         assert_safe_xlsx_archive(content, skip_media=True)
 
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-        last_error: HTTPException | None = None
         try:
-            for sheet_idx, sheet in enumerate(workbook.worksheets):
-                table_rows = [list(row) for row in sheet.iter_rows(values_only=True)]
-                try:
-                    embedded_images = _xlsx_first_sheet_images(content) if sheet_idx == 0 and with_images else []
-                    return _table_rows_to_dicts(table_rows, embedded_images=embedded_images)
-                except HTTPException as exc:
-                    last_error = exc
-                    continue
+            return _rows_from_workbook(
+                workbook, lambda idx: _xlsx_sheet_images(content, idx) if with_images else [],
+            )
         finally:
             workbook.close()
-        if last_error:
-            raise last_error
-        return []
 
     try:
         text = content.decode("utf-8-sig")
@@ -1161,20 +1207,12 @@ def xlsx_rows_from_path(path: str, with_images: bool = True, on_progress=None) -
     # A file handle (not the path): openpyxl rejects paths not ending in .xlsx.
     with open(path, "rb") as handle:
         workbook = load_workbook(handle, read_only=True, data_only=True)
-        last_error: HTTPException | None = None
         try:
-            for sheet_idx, sheet in enumerate(workbook.worksheets):
-                table_rows = [list(row) for row in sheet.iter_rows(values_only=True)]
-                try:
-                    images = _xlsx_first_sheet_images(path, on_progress) if sheet_idx == 0 and with_images else []
-                    return _table_rows_to_dicts(table_rows, embedded_images=images)
-                except HTTPException as exc:
-                    last_error = exc
+            return _rows_from_workbook(
+                workbook, lambda idx: _xlsx_sheet_images(path, idx, on_progress) if with_images else [],
+            )
         finally:
             workbook.close()
-    if last_error:
-        raise last_error
-    return []
 
 
 def parse_inventory_rows(rows: list[dict[str, Any]]) -> list[ParsedImportRow]:
