@@ -39,3 +39,38 @@ def test_price_in_name_and_in_total_slot():
     assert items["Accolade Hoodie Black"]["expected_sell_price"] == "120.00"
     assert items["SAND BELUGA HOODIE"]["expected_sell_price"] == "60.00"
     assert items["Accolade Hoodie Black"]["quantity"] == 8
+
+
+def test_excel_currency_number_under_name_is_price_not_name():
+    # Excel keeps "$80" as the number 80; a shoe size like 7.5 is not a price.
+    rows = [
+        ["Shattered Fist Tee Black", "Total", 15, None, "SUPREME AF1 BLACK", "Total", 4],
+        [80.0, None, None, None, 7.5, None, None],
+        [None, "Size", "QTY", None, None, "Size", "QTY"],
+        [None, "M", 5.0, None, None, "9", 4.0],
+        [None, "L", 10.0, None, None, None, None],
+    ]
+    from app.services.spreadsheet_import import _table_rows_to_dicts
+
+    items = {p.payload["name"]: p.payload for p in parse_inventory_rows(_table_rows_to_dicts(rows))}
+    assert items["Shattered Fist Tee Black"]["expected_sell_price"] == "80.00"
+    assert not items["SUPREME AF1 BLACK"].get("expected_sell_price")
+    assert "80.0" not in items
+
+
+def test_every_tab_is_imported_with_its_photos(tmp_path):
+    from openpyxl import Workbook
+
+    from app.services.spreadsheet_import import xlsx_rows_from_path
+
+    wb = Workbook()
+    for idx, title in enumerate(["VALE", "AMIRI"]):
+        ws = wb.active if idx == 0 else wb.create_sheet()
+        ws.title = title
+        ws.append([f"{title} Tee", "Total", 3])
+        ws.append([None, "Size", "QTY"])
+        ws.append([None, "M", 3])
+    path = tmp_path / "multi.xlsx"
+    wb.save(path)
+    names = {p.payload["name"] for p in parse_inventory_rows(xlsx_rows_from_path(str(path)))}
+    assert names == {"VALE Tee", "AMIRI Tee"}
