@@ -11,6 +11,7 @@ import { Platform } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { BrandIntro, BrandLoader, hasSeenIntro } from "../components/BrandIntro";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { enableScreens } from "react-native-screens";
 
 import { COLORS, IS_LIGHT } from "../theme/tokens";
 import { useSchemeReload } from "../theme/useSchemeReload";
@@ -25,6 +26,9 @@ import { keepScanIndexFresh } from "../services/scanInventory";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/build/react-navigation/native";
 
 initCrashReporting();
+// Off by default on web, which left every visited tab painted behind the open one
+// (the glass theme has see-through screens). Phones already have this on.
+if (Platform.OS === "web") enableScreens(true);
 // Keep the native splash up until our identical-looking branded screen paints.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Navigation theme follows the phone's light/dark setting, painted with our

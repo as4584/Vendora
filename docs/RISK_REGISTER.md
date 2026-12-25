@@ -453,3 +453,13 @@ No chaotic scaling
 We build stable systems.
 We prevent surprises.
 We scale responsibly.
+
+---
+
+Inventory Intelligence risks
+
+- Shelf totals drifting from stock owned: every write path is trimmed in the same database flush; covered by a random-walk test and a real concurrency test.
+- Duplicate movement after a dropped connection: the phone reuses one client_request_id; the server applies it once.
+- A stale phone double-correcting a count: online sales update the phone's index directly, and counting refreshes first. Residual: a count started fully offline can miss sales made on another device before that phone last synced.
+- Printer or camera quality: labels decode from the rendered PDF at 203 dpi. Physical printers and phone cameras still need a hands-on check before release.
+- One login per business: staff share the owner's access until employee roles exist.

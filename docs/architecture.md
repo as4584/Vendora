@@ -266,3 +266,9 @@ Public seller page route
 Pricing suggestion service
 
 Insights analytics service
+
+## Inventory Intelligence
+
+`inventory_items.quantity` is what the business owns; `stock_levels` is where it is; `stock_movements` is the
+append-only history. The phone holds a compact scan index per account, looks codes up locally first, and sends
+changes through the existing outbox. Details: `docs/features/INVENTORY_INTELLIGENCE.md`.

@@ -68,6 +68,8 @@ Shapes are the TypeScript types in `mobile/services/scanTypes.ts` (field names i
 
 The scan index is stored per account on the phone. Lookups are local first. Moves, receipts
 and counts join the existing durable outbox, are shown immediately, and sync automatically.
+Anything still waiting is retried after 3 seconds, backing off to once a minute. The index refreshes at launch, on
+reconnect, on return to the app, and after new items, trades, refunds, imports, deletes and label printing.
 
 ## Known limits
 

@@ -15,6 +15,11 @@ export const stock = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   title: { ...TYPE.subhead, fontWeight: "700", color: COLORS.text },
   text: { ...TYPE.body, color: COLORS.text },
+  meta: { ...TYPE.footnote, color: COLORS.textMuted },
+  place: { ...TYPE.subhead, color: COLORS.primary, backgroundColor: COLORS.primarySoft, borderRadius: RADII.md,
+    paddingHorizontal: SPACING.sm, paddingVertical: 6, overflow: "hidden" },
+  loose: { color: COLORS.textMuted, backgroundColor: COLORS.card },
+  stat: { flex: 1, alignItems: "center", paddingVertical: SPACING.sm, borderRadius: RADII.md, borderWidth: 1, borderColor: COLORS.border },
   input: { minHeight: 44, paddingHorizontal: SPACING.sm, borderRadius: RADII.md,
     borderWidth: 1, borderColor: COLORS.border, color: COLORS.text, backgroundColor: COLORS.card, fontSize: 16 },
 });

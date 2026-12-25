@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Button } from "../../../components/Button";
-import { Card } from "../../../components/ui";
+import { Card, Icon } from "../../../components/ui";
 import { UndoBar, useUndo } from "../../../components/UndoBar";
 import { UnknownBarcodeSheet } from "../../../components/UnknownBarcodeSheet";
 import { CodeReader, pendingNote, Quantity, stock, useAttempt } from "../../../components/StockControls";
@@ -11,6 +11,7 @@ import { listLocations, lookupScan, recordMovement, refreshScanIndex } from "../
 import type { MovementPayload, ScanItem, StockLocation } from "../../../services/scanTypes";
 import { errorMessage } from "../../../services/errors";
 import { formatCurrency } from "../../../utils/inventory";
+import { COLORS, TYPE } from "../../../theme/tokens";
 
 function Photo({ id }: { id: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -134,22 +135,38 @@ export default function ScanScreen() {
         {!!note && <Text accessibilityLiveRegion="polite" style={stock.text}>{note}</Text>}
         {item && !mode && (
           <Card style={{ gap: 10 }}>
-            <Text style={stock.title}>Product identified</Text>
-            <Photo key={item.id} id={item.id} />
-            <Text style={stock.title}>{item.name}</Text>
-            <Text style={stock.text}>Resqlo ID: {item.rsq_code || "None"}</Text>
-            <Text style={stock.text}>SKU: {item.sku || "None"}</Text>
-            {places.map(p => <Text key={p.id} style={stock.text}>{p.code}: {p.quantity}</Text>)}
-            <Text style={stock.text}>Not shelved: {loose}</Text>
-            <Text style={stock.text}>Price: {formatCurrency(item.expected_sell_price)}</Text>
-            <Text style={stock.text}>In stock: {item.quantity}   Cost: {formatCurrency(item.buy_price)}   Sold: {item.sold}</Text>
-            <Button label="Receive stock" onPress={() => { setMode("receive"); setSource(null); setQuantity(1); }} />
-            <Button label="Sell item" disabled={!item.quantity} onPress={() => router.push({ pathname: "/inventory/sale", params: { add: item.id } })} />
+            <View style={stock.row}>
+              <Icon name="checkmark-circle" color={COLORS.success} />
+              <Text style={[stock.text, { color: COLORS.textMuted }]}>Product identified</Text>
+            </View>
+            <View style={stock.row}>
+              <Photo key={item.id} id={item.id} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ ...TYPE.title, color: COLORS.text }}>{item.name}</Text>
+                <Text style={stock.meta}>{[item.size, item.color, item.sku].filter(Boolean).join(" · ") || "No SKU"}</Text>
+                <Text style={stock.meta}>{item.rsq_code || "Print a label to give this an ID"}</Text>
+                <Text style={stock.title}>{formatCurrency(item.expected_sell_price)}</Text>
+              </View>
+            </View>
+            <View style={[stock.row, { flexWrap: "wrap" }]}>
+              {places.map(p => <Text key={p.id} style={stock.place}>{p.code}: {p.quantity}</Text>)}
+              {(loose > 0 || !places.length) && <Text style={[stock.place, stock.loose]}>Not shelved: {loose}</Text>}
+            </View>
+            <View style={stock.row}>
+              {[["In stock", item.quantity], ["Cost", formatCurrency(item.buy_price)], ["Sold", item.sold]].map(([label, value]) => (
+                <View key={label} style={stock.stat}>
+                  <Text style={stock.title}>{value}</Text>
+                  <Text style={stock.meta}>{label}</Text>
+                </View>
+              ))}
+            </View>
             <Button label="Move" disabled={!sources.length} onPress={() => {
               setMode("move");
               setSource(sources[0].id);
               setQuantity(sources[0].quantity);
             }} />
+            <Button label="Receive stock" variant="secondary" onPress={() => { setMode("receive"); setSource(null); setQuantity(1); }} />
+            <Button label="Sell item" variant="secondary" disabled={!item.quantity} onPress={() => router.push({ pathname: "/inventory/sale", params: { add: item.id } })} />
             <Button label="Scan next product" variant="secondary" onPress={() => setItem(null)} />
           </Card>
         )}

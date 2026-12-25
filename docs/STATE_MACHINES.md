@@ -93,3 +93,15 @@ Adjusts profit
 
 ---
 📄 For data security and compliance rules, see: `DATA_SECURITY_AND_COMPLIANCE.md`
+
+---
+
+Stock movement (Inventory Intelligence):
+
+Scanned → Queued on phone → Sent → Recorded
+
+Sent, no answer → Queued (same request id, retried with backoff)
+
+Rejected by server → Listed under failed syncs, stock unchanged
+
+Recorded movements are never edited; a mistake is undone by a new, opposite movement

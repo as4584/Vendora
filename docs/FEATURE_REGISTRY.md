@@ -60,6 +60,20 @@ Test Coverage: 100% (60+ tests)
 
 Notes: State machine enforced. Soft-delete. Tier limits. Row-level ownership.
 
+Feature: Inventory Intelligence (IDs, shelves, scan-to-organize, counts, labels)
+
+Status: Built and tested; not yet deployed
+
+Layer: Core Engine
+
+Dependencies: Inventory Engine, Barcode Rules, Offline Outbox, Labels
+
+Risk Level: High
+
+Test Coverage: 99-100% on the stock service and router; labels are decoded from the rendered PDF.
+
+Notes: See features/INVENTORY_INTELLIGENCE.md. Units on shelves can never exceed units owned (enforced on every write). Movements and counts are idempotent via client_request_id.
+
 Feature: Payment Engine (Stripe + Manual)
 
 Status: Stable

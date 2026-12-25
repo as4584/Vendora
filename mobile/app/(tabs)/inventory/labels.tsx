@@ -1,5 +1,5 @@
 /**
- * Price Labels — pick pairs, choose label printer or Avery sheet, print.
+ * Labels — pick items, choose label printer or Avery sheet, print.
  * The PDF opens in the share sheet (Print / AirPrint / save / send).
  * Each label's QR code scans straight into the Quick Sale cart.
  */
@@ -131,13 +131,13 @@ export default function LabelsScreen() {
         </View>
         <Pressable style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: perUnit }} onPress={() => setPerUnit((v) => !v)}>
           <Icon name={perUnit ? "checkbox" : "square-outline"} color={perUnit ? COLORS.primary : COLORS.textSoft} />
-          <Text style={styles.body}>{inventory ? "One label per unit" : "One label per pair in stock"}</Text>
+          <Text style={styles.body}>{inventory ? "One label per unit" : "One label per unit in stock"}</Text>
         </Pressable>
         <View style={styles.row}>
           <TextInput
             accessibilityLabel="Search items to label"
             style={[styles.input, styles.flex]}
-            placeholder="Search your pairs"
+            placeholder="Search your items"
             placeholderTextColor={COLORS.textSoft}
             value={query}
             onChangeText={setQuery}
@@ -152,7 +152,7 @@ export default function LabelsScreen() {
           data={items}
           keyExtractor={(i) => i.id}
           contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl }}
-          ListEmptyComponent={<Text style={[styles.meta, { textAlign: "center", marginTop: SPACING.lg }]}>No pairs in stock match.</Text>}
+          ListEmptyComponent={<Text style={[styles.meta, { textAlign: "center", marginTop: SPACING.lg }]}>No items in stock match.</Text>}
           renderItem={({ item }) => {
             const on = selected.has(item.id);
             return (
@@ -179,7 +179,7 @@ export default function LabelsScreen() {
       <View style={styles.footer}>
         <Button
           testID="print-labels"
-          label={count ? `Print ${count} label${count === 1 ? "" : "s"}` : "Pick pairs to label"}
+          label={count ? `Print ${count} label${count === 1 ? "" : "s"}` : "Pick items to label"}
           size="lg"
           fullWidth
           leadingIcon="print-outline"

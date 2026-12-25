@@ -48,7 +48,7 @@ describe('price labels screen', () => {
 
   it('prints selected pairs on a label printer', async () => {
     const screen = await ready();
-    expect(screen.getByText('Pick pairs to label')).toBeTruthy();
+    expect(screen.getByText('Pick items to label')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
     expect(screen.getByText('Print 1 label')).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
@@ -63,7 +63,7 @@ describe('price labels screen', () => {
     mockParams = { ids: 'a,zzz' };
     const screen = await ready();
     fireEvent.press(screen.getByText('Select all'));
-    fireEvent.press(screen.getByText('One label per pair in stock'));
+    fireEvent.press(screen.getByText('One label per unit in stock'));
     expect(screen.getByText('Print 4 labels')).toBeTruthy(); // 2 + 1 + the preselected pair not shown
     fireEvent.press(screen.getByText('Avery sheet'));
     await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
@@ -80,7 +80,7 @@ describe('price labels screen', () => {
     fireEvent.changeText(screen.getByLabelText('Search items to label'), 'zzz');
     await act(async () => { jest.advanceTimersByTime(250); });
     expect(api.listItems).toHaveBeenLastCalledWith({ perPage: 100, availableOnly: true, q: 'zzz' });
-    expect(screen.getByText('No pairs in stock match.')).toBeTruthy();
+    expect(screen.getByText('No items in stock match.')).toBeTruthy();
 
     api.listItems.mockResolvedValueOnce({ items: [A], total: 1 } as any);
     fireEvent.changeText(screen.getByLabelText('Search items to label'), '');

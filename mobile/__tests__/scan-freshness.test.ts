@@ -175,3 +175,23 @@ test("signed out: nothing to look at", async () => {
   expect(await getScanIndex()).toBeNull();
   expect((await lookupScan("RSQ-000001")).kind).toBe("unknown");
 });
+
+test("work that failed to send while 'online' retries, backing off, until it lands", async () => {
+  const { initOfflineSync } = jest.requireActual("../services/offline");
+  const move = { kind: "move" as const, item_id: "x", from_location_id: "a", to_location_id: "b", quantity: 2 };
+  const tries = () => calls.filter(c => c.path === "/inventory/movements").length;
+  reply = () => new Error("dropped");
+  const stop = initOfflineSync({ retryMs: 10 });
+  expect(await recordMovement(move)).toEqual({ pending: true });
+  await new Promise(r => setTimeout(r, 200));
+  const failed = tries();
+  expect(failed).toBeGreaterThan(2);
+  expect(failed).toBeLessThan(9); // backs off instead of hammering
+  reply = () => [200, {}];
+  await new Promise(r => setTimeout(r, 400));
+  expect((await getSyncState()).pending).toBe(0);
+  const landed = tries();
+  await new Promise(r => setTimeout(r, 100));
+  expect(tries()).toBe(landed);
+  stop();
+});
