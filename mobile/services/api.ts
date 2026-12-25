@@ -11,6 +11,8 @@ import {
   isOnline,
   markReachable,
   setSender,
+  noteStockChange,
+  scanItem,
   cacheItemsFromServer,
   cacheItemFromServer,
   offlineListItems,
@@ -36,7 +38,7 @@ import {
   assertSession, captureSession, replaceSession, requireAccount, SessionChangedError, type SessionContext,
 } from "./session";
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL || "https://vendora.lexmakesit.com/api/v1";
 
 const TOKEN_KEY = "vendora_access_token";
@@ -391,7 +393,19 @@ export async function request<T>(
     throw new ApiError(message, response.status, data?.detail);
   }
 
+  if (options.method && options.method !== "GET" && STOCK_CHANGED_ELSEWHERE.test(`${options.method} ${path}`)) {
+    stockListeners.forEach((listener) => listener());
+  }
   return data as T;
+}
+
+// Writes whose full effect only the server knows (new IDs, refunds, imports). Sales and
+// edits are applied to the phone's scan index directly, so they never cost a download.
+const STOCK_CHANGED_ELSEWHERE = /^DELETE \/inventory|^POST \/(inventory|trades)$|\/refund|\/bulk-|import|\/status$|\/barcodes?|barcode-rules|\/sync/;
+const stockListeners = new Set<() => void>();
+export function onStockChangedElsewhere(listener: () => void): () => void {
+  stockListeners.add(listener);
+  return () => { stockListeners.delete(listener); };
 }
 
 export class ApiError extends Error {
@@ -406,7 +420,7 @@ export class ApiError extends Error {
 }
 
 // ─── Offline wiring ──────────────────────────────────
-function isNetworkError(e: unknown): boolean {
+export function isNetworkError(e: unknown): boolean {
   return e instanceof ConnectionError;
 }
 
@@ -776,6 +790,7 @@ export async function createItem(
       body: JSON.stringify(payload),
     }, true, session);
     await bestEffortCache(session, () => cacheItemFromServer(item, session));
+    await bestEffortCache(session, () => noteStockChange({ kind: "create_item", body: scanItem(item) }, session));
     assertSession(session);
     return item;
   } catch (e) {
@@ -801,6 +816,10 @@ export async function updateItem(
       body: JSON.stringify(payload),
     }, true, session);
     await bestEffortCache(session, () => cacheItemFromServer(item, session));
+    if (payload.quantity != null) {
+      await bestEffortCache(session, () =>
+        noteStockChange({ kind: "update_item", body: { item_id: id, quantity: item.quantity } }, session));
+    }
     assertSession(session);
     return item;
   } catch (e) {
@@ -1373,10 +1392,12 @@ export async function createTransaction(
   if (!isOnline()) return queueQuickSale(body, session);
   if (isConMode()) return instant(queueQuickSale(body, session));
   try {
-    return await request<Transaction>("/transactions", {
+    const sale = await request<Transaction>("/transactions", {
       method: "POST",
       body: JSON.stringify(body),
     }, true, session);
+    await bestEffortCache(session, () => noteStockChange({ kind: "quick_sale", body }, session));
+    return sale;
   } catch (e) {
     if (isNetworkError(e)) return queueQuickSale(body, session);
     throw e;
@@ -1390,10 +1411,12 @@ export async function createSaleOrder(payload: CreateSaleOrderPayload): Promise<
   if (!isOnline()) return queueSaleOrder(body, session);
   if (isConMode()) return instant(queueSaleOrder(body, session));
   try {
-    return await request<SaleOrder>("/transactions/order", {
+    const order = await request<SaleOrder>("/transactions/order", {
       method: "POST",
       body: JSON.stringify(body),
     }, true, session);
+    await bestEffortCache(session, () => noteStockChange({ kind: "sale_order", body }, session));
+    return order;
   } catch (e) {
     if (isNetworkError(e)) return queueSaleOrder(body, session);
     throw e;
@@ -1437,7 +1460,9 @@ export async function createTrade(payload: CreateTradePayload): Promise<Trade> {
   const body = { ...payload, client_request_id: payload.client_request_id ?? requestKey("trade") };
   if (!isOnline()) return queueTrade(body, session);
   try {
-    return await request<Trade>("/trades", { method: "POST", body: JSON.stringify(body) }, true, session);
+    const trade = await request<Trade>("/trades", { method: "POST", body: JSON.stringify(body) }, true, session);
+    await bestEffortCache(session, () => noteStockChange({ kind: "trade", body }, session));
+    return trade;
   } catch (e) {
     if (isNetworkError(e)) return queueTrade(body, session);
     throw e;

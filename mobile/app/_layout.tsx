@@ -20,6 +20,7 @@ import { identify, initCrashReporting, track } from "../services/telemetry";
 import { maybePromptSaleAlerts, syncPushToken } from "../services/pushAlerts";
 import { allowedDuringOnboarding, checkOnboarding, subscribeOnboarding, type OnboardingState } from "../services/onboarding";
 import { captureSession, isCurrentSession } from "../services/session";
+import { keepScanIndexFresh } from "../services/scanInventory";
 // react-navigation is vendored inside expo-router in SDK 57.
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/build/react-navigation/native";
 
@@ -74,6 +75,8 @@ function RootLayoutNav() {
         track("app_open");
         void syncPushToken().then((on) => (on || !isCurrentSession(session) ? undefined : maybePromptSaleAlerts(userId)));
     }, [userId]);
+
+    useEffect(() => (userId ? keepScanIndexFresh() : undefined), [userId]);
 
     useEffect(() => {
         // No navigator is mounted yet while the loader shows.

@@ -44,3 +44,10 @@ describe('MoreScreen', () => {
     render(<MoreScreen />).unmount();
   });
 });
+
+it('opens inventory tools', () => {
+  const s = render(<MoreScreen />);
+  fireEvent.press(s.getByText('Resqlo Scan'));
+  fireEvent.press(s.getByText('Shelves'));
+  expect(mockPush.mock.calls.slice(-2)).toEqual([['/inventory/scan'], ['/inventory/locations']]);
+});

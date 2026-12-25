@@ -9,6 +9,8 @@ import type {
   Dashboard, CreateInvoicePayload, InvoiceData,
 } from "../api";
 import { smartSearch } from "../smartSearch";
+import type { CountPayload, MovementPayload, ScanIndex, ScanItem } from "../scanTypes";
+import { countAdjustment, projectIndex, type StockChange } from "./scanIndex";
 import { compareItems } from "../../utils/inventorySort";
 import { centsToString, computeCheckout, sameBarcode, toCents } from "../../utils/checkout";
 import { assertSession, captureSession, isCurrentSession, requireAccount, subscribeSession, type AccountContext } from "../session";
@@ -17,7 +19,7 @@ import { tryGetSender } from "./sender";
 import { readAccountJSON, writeAccountJSON, updateAccountJSON, tempId, isTempId } from "./store";
 
 type Mirror = Record<string, InventoryItem>;
-type OutboxKind = "create_item" | "update_item" | "quick_sale" | "sale_order" | "create_invoice" | "trade";
+type OutboxKind = "create_invoice" | StockChange["kind"];
 interface OutboxEntry {
   id: string;
   kind: OutboxKind;
@@ -40,6 +42,9 @@ export interface FailedSync {
 }
 
 interface Journal {
+  scanBase?: ScanIndex;
+  scanChanges?: StockChange[];
+  scanRevision?: number;
   /** Last confirmed copy; pending mutations are projected from the outbox. */
   mirror: Mirror;
   outbox: OutboxEntry[];
@@ -107,8 +112,28 @@ function applyRemap(entry: OutboxEntry, remap: Record<string, string>): OutboxEn
 }
 
 function applyStockChange(
-  mirror: Mirror, entry: OutboxEntry, pending: boolean,
+  mirror: Mirror, entry: OutboxEntry, pending: boolean, journal: Journal, prior: StockChange[] = [],
 ): void {
+  if (entry.kind === "stock_receive" || entry.kind === "stock_count") {
+    const base = journal.scanBase;
+    const before = base && entry.kind === "stock_count"
+      ? projectIndex(base, [...(journal.scanChanges ?? []), ...prior]) : null;
+    const scanned = new Map(before?.items.map(item => [item.id, item]));
+    const items = entry.kind === "stock_receive" ? [entry.body] : entry.body.lines;
+    for (const { item_id, counted, expected } of items) {
+      const item = mirror[item_id];
+      if (!item) continue;
+      const scan = scanned.get(item_id);
+      const delta = entry.kind === "stock_receive" ? entry.body.quantity
+        : scan ? countAdjustment(scan, entry.body.location_id, counted - expected).owned : counted - expected;
+      const quantity = Math.max(0, item.quantity + delta);
+      mirror[item_id] = {
+        ...item, quantity, updated_at: entry.createdAt, _pending: pending,
+        status: quantity === 0 ? "sold" : item.status === "sold" ? "active" : item.status,
+      };
+    }
+    return;
+  }
   const lines: { item_id?: string; quantity: number; size?: string }[] =
     entry.kind === "quick_sale"
       ? [{ item_id: entry.body.item_id, quantity: entry.body.quantity ?? 1 }]
@@ -139,6 +164,8 @@ function applyStockChange(
 
 function projectMirror(journal: Journal): Mirror {
   const mirror = { ...journal.mirror };
+  const prior: StockChange[] = [];
+  const hasCount = journal.outbox.some(e => e.kind === "stock_count");
   for (const raw of journal.outbox) {
     const entry = applyRemap(raw, journal.remap);
     if (entry.kind === "create_item" && entry.localItem) {
@@ -148,7 +175,11 @@ function projectMirror(journal: Journal): Mirror {
       const { expected_quantity: _expected, ...fields } = entry.body;
       mirror[id] = { ...mirror[id], ...fields, id, updated_at: entry.createdAt, _pending: true };
     } else {
-      applyStockChange(mirror, entry, true);
+      applyStockChange(mirror, entry, true, journal, prior);
+    }
+    if (hasCount) {
+      const change = stockChange(entry);
+      if (change) prior.push(change);
     }
   }
   return mirror;
@@ -355,6 +386,7 @@ function dropPendingInvoice(journal: Journal, temp: string) {
 
 function referencesTemp(entry: OutboxEntry, temp: string): boolean {
   return entry.path === `/inventory/${temp}` || entry.body?.item_id === temp ||
+    entry.body?.give?.some((line: CreateTradePayload["give"][number]) => line.item_id === temp) ||
     entry.body?.lines?.some((line: CreateSaleOrderPayload["lines"][number]) => line.item_id === temp) ||
     entry.body?.items?.some((line: CreateInvoicePayload["items"][number]) => line.inventory_item_id === temp);
 }
@@ -369,6 +401,128 @@ function isTransient(err: unknown): boolean {
 // head concurrently. A different owner can drain independently.
 const flushing = new Map<string, AccountContext>();
 
+function stockChange(entry: OutboxEntry): StockChange | null {
+  if (entry.kind === "create_invoice") return null;
+  if (entry.kind === "create_item") {
+    return entry.localItem ? { kind: entry.kind, body: scanItem(entry.localItem) } : null;
+  }
+  if (entry.kind === "update_item") {
+    if (entry.body.quantity == null) return null;
+    return { kind: entry.kind, body: { item_id: entry.path.slice("/inventory/".length), quantity: entry.body.quantity } };
+  }
+  return { kind: entry.kind, body: entry.body };
+}
+
+function pendingStock(journal: Journal) {
+  return journal.outbox.map(e => stockChange(applyRemap(e, journal.remap))).filter((c): c is StockChange => !!c);
+}
+
+function acknowledgeStock(journal: Journal, entry: OutboxEntry) {
+  const change = stockChange(entry);
+  if (!change) return;
+  journal.scanRevision = (journal.scanRevision ?? 0) + 1;
+  if (journal.scanBase) (journal.scanChanges ??= []).push(change);
+}
+
+/** An online change the server just accepted: keep the phone's scan index in step without a download. */
+export async function noteStockChange(change: StockChange, session = captureSession()): Promise<void> {
+  if (!session.ownerId) return;
+  await updateJournal(requireAccount(session), journal => {
+    journal.scanRevision = (journal.scanRevision ?? 0) + 1;
+    if (journal.scanBase) (journal.scanChanges ??= []).push(change);
+  });
+  notifySync();
+}
+
+export function scanItem(item: InventoryItem): ScanItem {
+  const { id, name, sku, upc, serial_number, size, color, status, quantity, buy_price, expected_sell_price } = item;
+  return {
+    id, name, sku, upc, serial_number, size, color, status, quantity, buy_price, expected_sell_price,
+    rsq_code: null, levels: [], codes: [], sold: 0,
+  };
+}
+
+export async function readScanChanges(account: AccountContext) {
+  const journal = await readJournal(account);
+  const pending = pendingStock(journal);
+  return {
+    base: journal.scanBase, revision: journal.scanRevision ?? 0,
+    busy: pending.length > 0,
+    changes: [...(journal.scanChanges ?? []), ...pending],
+  };
+}
+
+// Compare and replace in the same storage transaction as outbox acknowledgments.
+export async function acceptScanDownload(account: AccountContext, revision: number, base: ScanIndex) {
+  const accepted = await updateJournal(account, journal => {
+    if ((journal.scanRevision ?? 0) !== revision || journal.outbox.some(stockChange)) return false;
+    journal.scanBase = base;
+    journal.scanChanges = [];
+    journal.scanRevision = revision + 1;
+    return true;
+  });
+  if (accepted) notifySync();
+  return accepted;
+}
+
+export async function recordStock(
+  account: AccountContext, body: MovementPayload | CountPayload,
+  send: (path: string, body: MovementPayload | CountPayload) => Promise<unknown>,
+  networkError: (error: unknown) => boolean,
+) {
+  const count = "lines" in body;
+  const entry: OutboxEntry = {
+    kind: count ? "stock_count" : body.kind === "receive" ? "stock_receive" : "stock_move",
+    path: count ? "/inventory/counts" : "/inventory/movements", method: "POST",
+    id: tempId("ob"), body, attempts: 0, createdAt: new Date().toISOString(),
+  };
+  // Reserve the FIFO head before sending so concurrent appends cannot pass it.
+  const direct = await updateJournal(account, journal => {
+    const ids = count ? body.lines.map(l => l.item_id) : [body.item_id];
+    const immediate = !journal.outbox.length && !ids.some(isTempId) && isOnline() && !flushing.has(account.ownerId);
+    journal.outbox.push(entry);
+    return immediate;
+  });
+  assertSession(account);
+  if (!direct || flushing.has(account.ownerId)) {
+    notifySync();
+    if (isOnline()) await flushOutbox();
+    assertSession(account);
+    return { pending: true };
+  }
+  flushing.set(account.ownerId, account);
+  notifySync();
+  let drain = false;
+  try {
+    try {
+      await send(entry.path, body);
+    } catch (error) {
+      assertSession(account);
+      if (networkError(error)) {
+        return { pending: true };
+      }
+      await updateJournal(account, journal => {
+        journal.outbox = journal.outbox.filter(e => e.id !== entry.id);
+        drain = journal.outbox.length > 0;
+      });
+      throw error;
+    }
+    await updateJournal(account, journal => {
+      applyStockChange(journal.mirror, entry, false, journal);
+      acknowledgeStock(journal, entry);
+      if (journal.outbox[0]?.id !== entry.id) throw new Error("Stock request lost its queue position");
+      journal.outbox.shift();
+      journal.lastSync = new Date().toISOString();
+      drain = journal.outbox.length > 0;
+    });
+    return { pending: false };
+  } finally {
+    flushing.delete(account.ownerId);
+    notifySync();
+    if (drain || !isCurrentSession(account)) flushInBackground();
+  }
+}
+
 export async function flushOutbox(): Promise<void> {
   const session = captureSession();
   if (!session.ownerId || flushing.has(session.ownerId) || !isOnline()) return;
@@ -382,6 +536,8 @@ export async function flushOutbox(): Promise<void> {
       assertSession(account);
       if (!snapshot.outbox.length) break;
       const entry = applyRemap(snapshot.outbox[0], snapshot.remap);
+      if (entry.kind.startsWith("stock_") && (isTempId(entry.body.item_id) ||
+        entry.body.lines?.some((line: CountPayload["lines"][number]) => isTempId(line.item_id)))) break;
       let result: InventoryItem | undefined;
       try {
         result = await send(entry.path, entry.method, entry.body, account);
@@ -420,6 +576,7 @@ export async function flushOutbox(): Promise<void> {
       await updateJournal(account, (journal) => {
         if (journal.outbox[0]?.id !== entry.id) return;
         if (entry.kind === "create_item" && entry.tempId && result?.id) {
+          entry.localItem = result;
           journal.remap[entry.tempId] = result.id;
           journal.mirror[result.id] = result;
           for (const invoice of journal.pendingInvoices) {
@@ -432,8 +589,9 @@ export async function flushOutbox(): Promise<void> {
         } else if (entry.kind === "create_invoice" && entry.tempId) {
           dropPendingInvoice(journal, entry.tempId);
         } else {
-          applyStockChange(journal.mirror, entry, false);
+          applyStockChange(journal.mirror, entry, false, journal);
         }
+        acknowledgeStock(journal, entry);
         journal.outbox.shift();
         journal.lastSync = new Date().toISOString();
       });

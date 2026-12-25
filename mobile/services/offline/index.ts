@@ -9,6 +9,11 @@ import { subscribeSession } from "../session";
 export { isOnline, markReachable, subscribeNetwork } from "./net";
 export {
   cacheItemsFromServer,
+  readScanChanges,
+  noteStockChange,
+  scanItem,
+  recordStock,
+  acceptScanDownload,
   cacheItemFromServer,
   offlineListItems,
   offlineGetItem,

@@ -17,12 +17,19 @@ const START_STEPS: MoreLink[] = [
 
 const GROUPS: Group[] = [
   {
+    title: "Inventory",
+    links: [
+      { label: "Resqlo Scan", helper: "Find, receive or move stock", icon: "scan-outline", route: "/inventory/scan" },
+      { label: "Shelves", helper: "Organize and count stock", icon: "grid-outline", route: "/inventory/locations" },
+      { label: "Labels", helper: "Print price tags or inventory barcodes", icon: "pricetags-outline", route: "/inventory/labels" },
+    ],
+  },
+  {
     title: "Selling",
     links: [
       { label: "Customers", helper: "Who bought what, and how much they spent", icon: "people-outline", route: "/customers" },
       { label: "Invoices", helper: "Send a receipt with your logo", icon: "receipt-outline", route: "/inventory/invoices" },
       { label: "Trade", helper: "Swap pairs, plus cash either way, in one step", icon: "swap-horizontal-outline", route: "/inventory/trade" },
-      { label: "Price Labels", helper: "Print price tags that scan straight to a sale", icon: "pricetags-outline", route: "/inventory/labels" },
       { label: "Show Summary", helper: "After an event: cash, profit and best sellers", icon: "storefront-outline", route: "/settings/show-summary" },
     ],
   },
