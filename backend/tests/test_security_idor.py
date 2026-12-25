@@ -20,6 +20,7 @@ from app.models.barcode import BarcodeRule, ItemBarcode
 from app.models.customer import Customer
 from app.models.inventory import InventoryImportJob, InventoryImportRow, InventoryItem
 from app.models.invoice import Invoice
+from app.models.locations import InventoryLocation
 from app.models.provider import ProviderSyncRun, ReconciliationIssue
 from app.models.provider_outbox import ProviderOutbox
 from app.models.scan_memory import ScanMemory
@@ -65,6 +66,7 @@ def _param_kind(path: str, name: str) -> str:
         "row_id": "import_row",
         "upload_id": "import_upload",
         "rule_id": "barcode_rule",
+        "location_id": "location",
         "code": "barcode_link",
     }[name]
 
@@ -99,7 +101,8 @@ def victim_objects(db, test_user, tmp_path, monkeypatch):
                                     raw_data={"name": "Victim row"}, mapped_data={"name": "Victim row"})
     rule = BarcodeRule(user_id=uid, name="Victim rule", prefix="VIC")
     link = ItemBarcode(user_id=uid, inventory_item_id=item.id, code="VICTIMTAG")
-    db.add_all([issue, outbox, listing, memory, customer, import_row, rule, link])
+    shelf = InventoryLocation(user_id=uid, code="VICTIM-1", barcode="RSL-V1CT1M")
+    db.add_all([issue, outbox, listing, memory, customer, import_row, rule, link, shelf])
     db.flush()
     return {
         "item": item.id, "order": order_id, "txn": txn.id, "invoice": invoice.id,
@@ -107,7 +110,7 @@ def victim_objects(db, test_user, tmp_path, monkeypatch):
         "stockx_listing": listing.id, "barcode": "0012345678905",
         "customer": customer.id, "import_row": import_row.id,
         "import_upload": upload_id,
-        "barcode_rule": rule.id, "barcode_link": "VICTIMTAG",
+        "barcode_rule": rule.id, "barcode_link": "VICTIMTAG", "location": shelf.id,
     }
 
 
@@ -149,6 +152,7 @@ def test_victim_objects_unchanged_after_attacks(client, db, victim_objects, seco
     assert db.get(Customer, victim_objects["customer"]).name == "Victim buyer"
     assert db.get(BarcodeRule, victim_objects["barcode_rule"]).name == "Victim rule"
     assert db.query(ItemBarcode).filter_by(code="VICTIMTAG", inventory_item_id=item.id).count() == 1
+    assert db.get(InventoryLocation, victim_objects["location"]).code == "VICTIM-1"
     row = db.get(InventoryImportRow, victim_objects["import_row"])
     assert row.action == "create" and row.mapped_data == {"name": "Victim row"}
     upload = inventory_router._upload_path(test_user, victim_objects["import_upload"])

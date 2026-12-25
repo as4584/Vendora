@@ -45,6 +45,7 @@ class InventoryItem(Base, TimestampMixin, SoftDeleteMixin):
             unique=True,
             postgresql_where=sa.text("source IS NOT NULL AND external_id IS NOT NULL"),
         ),
+        Index("uq_inventory_items_user_rsq_code", "user_id", "rsq_code", unique=True),
     )
 
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -57,6 +58,11 @@ class InventoryItem(Base, TimestampMixin, SoftDeleteMixin):
     category = Column(String(100), nullable=True)
     sku = Column(String(100), nullable=True)
     upc = Column(String(50), nullable=True)
+    # Permanent per-business id printed on labels (RSQ-000128). Set once, never edited.
+    rsq_code = Column(String(16), nullable=True)
+    # The SKU we made up, if any. While sku still equals it, it means nothing
+    # outside this business and must stay out of the shared catalog.
+    generated_sku = Column(String(100), nullable=True)
     size = Column(String(50), nullable=True)
     color = Column(String(50), nullable=True)
     condition = Column(String(50), nullable=True)

@@ -18,7 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from app.routers import auth, inventory, transactions, dashboard, invoices, webhooks
 from app.routers import export, features, sellers, integrations
 from app.routers import subscriptions, support, reset_bridge, legal_pages, scan, stockx, customers
-from app.routers import google_sheets, events, devices, trades, barcodes, catalog
+from app.routers import google_sheets, events, devices, trades, barcodes, catalog, stock_locations
 from app.config import settings
 from app.observability import init_sentry
 from app.rate_limit import limiter
@@ -121,6 +121,7 @@ app.add_middleware(HardeningMiddleware)
 
 # Mount routers under /api/v1
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(stock_locations.router, prefix="/api/v1")  # before inventory: /inventory/{item_id}
 app.include_router(inventory.router, prefix="/api/v1")
 app.include_router(transactions.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")

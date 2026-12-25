@@ -133,6 +133,7 @@ class ItemResponse(BaseModel):
     notes: str | None = None
     source: str | None = None
     external_id: str | None = None
+    rsq_code: str | None = None
     created_at: datetime
     updated_at: datetime
 
