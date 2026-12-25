@@ -903,13 +903,14 @@ def get_aging_items(
 @router.get("/labels.pdf")
 def get_price_labels(
     ids: str = Query(..., description="Comma-separated item ids (max 200)"),
-    layout: Literal["thermal", "sheet"] = Query("thermal"),
+    layout: Literal["thermal", "large", "sheet"] = Query("thermal"),
+    style: Literal["price", "inventory"] = Query("price", description="Price tag, or Resqlo ID barcode"),
     per_unit: bool = Query(False, description="One label per unit in stock"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Printable price labels with a scan-to-sell QR code."""
-    from app.services.labels import build_labels_pdf, expand
+    from app.services.labels import MAX_LABELS, build_labels_pdf, expand
 
     try:
         wanted = list(dict.fromkeys(UUID(part.strip()) for part in ids.split(",") if part.strip()))
@@ -924,7 +925,17 @@ def get_price_labels(
     }
     if not found:
         raise HTTPException(status_code=404, detail="Items not found")
-    pdf = build_labels_pdf(expand([found[i] for i in wanted if i in found], per_unit), layout)
+    items = [found[i] for i in wanted if i in found]
+    if style == "inventory":
+        from app.services.labels import build_inventory_labels_pdf, inventory_label_for
+        from app.services.stock_locations import ensure_identifiers
+
+        ensure_identifiers(db, current_user.id, [i.id for i in items])
+        db.commit()
+        copies = [i for i in items for _ in range(max(1, i.quantity or 1) if per_unit else 1)][:MAX_LABELS]
+        pdf = build_inventory_labels_pdf([inventory_label_for(i) for i in copies], layout)
+    else:
+        pdf = build_labels_pdf(expand(items, per_unit), layout)
     return Response(content=pdf, media_type="application/pdf",
                     headers={"Content-Disposition": 'inline; filename="resqlo-labels.pdf"'})
 

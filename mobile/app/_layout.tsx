@@ -11,6 +11,7 @@ import { Platform } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { BrandIntro, BrandLoader, hasSeenIntro } from "../components/BrandIntro";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { enableScreens } from "react-native-screens";
 
 import { COLORS, IS_LIGHT } from "../theme/tokens";
 import { useSchemeReload } from "../theme/useSchemeReload";
@@ -20,10 +21,14 @@ import { identify, initCrashReporting, track } from "../services/telemetry";
 import { maybePromptSaleAlerts, syncPushToken } from "../services/pushAlerts";
 import { allowedDuringOnboarding, checkOnboarding, subscribeOnboarding, type OnboardingState } from "../services/onboarding";
 import { captureSession, isCurrentSession } from "../services/session";
+import { keepScanIndexFresh } from "../services/scanInventory";
 // react-navigation is vendored inside expo-router in SDK 57.
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/build/react-navigation/native";
 
 initCrashReporting();
+// Off by default on web, which left every visited tab painted behind the open one
+// (the glass theme has see-through screens). Phones already have this on.
+if (Platform.OS === "web") enableScreens(true);
 // Keep the native splash up until our identical-looking branded screen paints.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Navigation theme follows the phone's light/dark setting, painted with our
@@ -74,6 +79,8 @@ function RootLayoutNav() {
         track("app_open");
         void syncPushToken().then((on) => (on || !isCurrentSession(session) ? undefined : maybePromptSaleAlerts(userId)));
     }, [userId]);
+
+    useEffect(() => (userId ? keepScanIndexFresh() : undefined), [userId]);
 
     useEffect(() => {
         // No navigator is mounted yet while the loader shows.

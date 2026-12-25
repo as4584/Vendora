@@ -48,7 +48,7 @@ describe('price labels screen', () => {
 
   it('prints selected pairs on a label printer', async () => {
     const screen = await ready();
-    expect(screen.getByText('Pick pairs to label')).toBeTruthy();
+    expect(screen.getByText('Pick items to label')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
     expect(screen.getByText('Print 1 label')).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
@@ -63,7 +63,7 @@ describe('price labels screen', () => {
     mockParams = { ids: 'a,zzz' };
     const screen = await ready();
     fireEvent.press(screen.getByText('Select all'));
-    fireEvent.press(screen.getByText('One label per pair in stock'));
+    fireEvent.press(screen.getByText('One label per unit in stock'));
     expect(screen.getByText('Print 4 labels')).toBeTruthy(); // 2 + 1 + the preselected pair not shown
     fireEvent.press(screen.getByText('Avery sheet'));
     await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
@@ -80,7 +80,7 @@ describe('price labels screen', () => {
     fireEvent.changeText(screen.getByLabelText('Search items to label'), 'zzz');
     await act(async () => { jest.advanceTimersByTime(250); });
     expect(api.listItems).toHaveBeenLastCalledWith({ perPage: 100, availableOnly: true, q: 'zzz' });
-    expect(screen.getByText('No pairs in stock match.')).toBeTruthy();
+    expect(screen.getByText('No items in stock match.')).toBeTruthy();
 
     api.listItems.mockResolvedValueOnce({ items: [A], total: 1 } as any);
     fireEvent.changeText(screen.getByLabelText('Search items to label'), '');
@@ -90,4 +90,32 @@ describe('price labels screen', () => {
     await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
     expect(Alert.alert).toHaveBeenCalledWith('Price labels', 'Could not make the labels (500).');
   });
+});
+
+jest.mock('../services/scanInventory', () => ({ productLabelsUrl: jest.fn(() => 'product.pdf'), refreshScanIndex: jest.fn(async () => true) }));
+it('opens inventory labels from route params', async () => {
+  jest.useFakeTimers();
+  mockParams = { style: 'inventory', ids: 'a' };
+  api.listItems.mockResolvedValue({ items: [A] } as any);
+  const screen = await ready();
+  fireEvent.press(screen.getByText('Large 3 x 2'));
+  fireEvent.press(screen.getByText('One label per unit'));
+  await act(async () => fireEvent.press(screen.getByTestId('print-labels')));
+  expect(share).toHaveBeenCalledWith('product.pdf', expect.any(String), 'tok', 'application/pdf', expect.any(Function));
+  expect(jest.requireMock('../services/scanInventory').refreshScanIndex).toHaveBeenCalled();
+  jest.useRealTimers();
+});
+it('says so instead of silently leaving products unlabeled', async () => {
+  jest.useFakeTimers();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  share.mockClear();
+  mockParams = { style: 'inventory', ids: Array.from({ length: 201 }, (_, i) => `i${i}`).join(',') };
+  api.listItems.mockResolvedValue({ items: [A] } as any);
+  const screen = await ready();
+  await act(async () => fireEvent.press(screen.getByTestId('print-labels')));
+  expect(alert).toHaveBeenCalledWith('Inventory labels', expect.stringContaining('up to 200 products'));
+  expect(share).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText('Price tag'));
+  expect(screen.queryByText('Large 3 x 2')).toBeNull();
+  jest.useRealTimers();
 });

@@ -37,6 +37,9 @@ const KIND_LABELS: Record<FailedSync["kind"], string> = {
   sale_order: "Sale",
   create_invoice: "Invoice",
   trade: "Trade",
+  stock_move: "Stock move",
+  stock_receive: "Stock receipt",
+  stock_count: "Stock count",
 };
 
 export function failedSyncLabel(kind: FailedSync["kind"]): string {

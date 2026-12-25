@@ -1,9 +1,10 @@
 """Turn any scanned code into an inventory item, under the seller's control.
 
 Order for one scan:
-  1. Resqlo label QR (``resqlo:item:<id>``)
+  1. Resqlo label QR (``resqlo:item:<id>``) or permanent id (``RSQ-000128``)
   2. each enabled rule that matches, in the seller's order, looked up as told
-  3. the raw code itself, looked up every way (linked code, UPC, SKU)
+  3. the raw code itself, looked up every way (linked code, UPC, SKU,
+     serial number)
   4. the Resqlo catalog: a Resqlo code or a box barcode any store has seen,
      matched to this store's item with the same style code and size
 Items with stock left win over sold-out ones for the same code.
@@ -127,6 +128,10 @@ def find_item(db: Session, user_id, code: str, field: str) -> tuple[Optional[Inv
         item = _best(_live(db, user_id).filter(func.upper(InventoryItem.sku) == code))
         if item:
             return item, "sku"
+    if field == "auto":
+        item = _best(_live(db, user_id).filter(func.upper(InventoryItem.serial_number) == code))
+        if item:
+            return item, "serial"
     return None, None
 
 
@@ -134,7 +139,7 @@ def find_item(db: Session, user_id, code: str, field: str) -> tuple[Optional[Inv
 class Resolution:
     code: str
     item: Optional[InventoryItem]
-    matched_by: Optional[str]  # label | linked | upc | sku | catalog | None
+    matched_by: Optional[str]  # label | resqlo_id | linked | upc | sku | serial | catalog | None
     rule_name: Optional[str]
 
 
@@ -156,6 +161,11 @@ def resolve(db: Session, user_id, raw: str) -> Resolution:
             item_id = None
         item = _live(db, user_id).filter(InventoryItem.id == item_id).first() if item_id else None
         return Resolution(code, item, "label" if item else None, None)
+
+    if code.startswith("RSQ-"):
+        item = _live(db, user_id).filter(InventoryItem.rsq_code == code).first()
+        if item:
+            return Resolution(code, item, "resqlo_id", None)
 
     for cand in candidates(code, user_rules(db, user_id)):
         item, how = find_item(db, user_id, cand.code, cand.field)

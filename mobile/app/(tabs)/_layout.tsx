@@ -103,7 +103,10 @@ export default function TabsLayout() {
       <Tabs.Screen name="inventory/add-costs" options={{ href: null, headerTitle: "Add Costs" }} />
       <Tabs.Screen name="inventory/aging" options={{ href: null, headerTitle: "Not Selling" }} />
       <Tabs.Screen name="inventory/trade" options={{ href: null, headerTitle: "Trade" }} />
-      <Tabs.Screen name="inventory/labels" options={{ href: null, headerTitle: "Price Labels" }} />
+      <Tabs.Screen name="inventory/scan" options={{ href: null, headerTitle: "Resqlo Scan" }} />
+      <Tabs.Screen name="inventory/locations" options={{ href: null, headerTitle: "Shelves" }} />
+      <Tabs.Screen name="inventory/location" options={{ href: null, headerTitle: "Shelf" }} />
+      <Tabs.Screen name="inventory/labels" options={{ href: null, headerTitle: "Labels" }} />
       <Tabs.Screen name="settings/sync-center" options={{ href: null, headerTitle: "Sync Center" }} />
       <Tabs.Screen name="settings/import-sales" options={{ href: null, headerTitle: "Import Sales" }} />
       <Tabs.Screen name="settings/subscription" options={{ href: null, headerTitle: "Plans & Billing" }} />

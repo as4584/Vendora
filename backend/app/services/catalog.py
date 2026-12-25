@@ -143,7 +143,9 @@ def first_of_style(db: Session, style: Optional[str]) -> Optional[CatalogProduct
 
 def item_style(item: InventoryItem) -> Optional[str]:
     attrs = item.custom_attributes or {}
-    return normalize_style(attrs.get("style_code") or item.sku)
+    # A SKU we generated is private to one business; two stores can both have TSH-BLK-M-0001.
+    sku = None if item.sku and item.sku == item.generated_sku else item.sku
+    return normalize_style(attrs.get("style_code") or sku)
 
 
 def item_facts(item: InventoryItem) -> dict:

@@ -47,6 +47,9 @@ jest.mock('../services/pushAlerts', () => ({
   syncPushToken: jest.fn(async () => false),
   maybePromptSaleAlerts: jest.fn(async () => undefined),
 }));
+const mockStopFresh = jest.fn();
+const mockFresh = jest.fn(() => mockStopFresh);
+jest.mock('../services/scanInventory', () => ({ keepScanIndexFresh: () => mockFresh() }));
 let mockIntroSeen = true;
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => true), hideAsync: jest.fn(async () => true) }));
 jest.mock('../components/BrandIntro', () => {
@@ -91,6 +94,17 @@ describe('router layouts', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  it('keeps the scan index fresh only while someone is signed in', async () => {
+    const screen = render(<RootLayout />);
+    await act(async () => {});
+    expect(mockFresh).not.toHaveBeenCalled();
+    mockAuthState = { isAuthenticated: true, isLoading: false, user: { id: 'seller' } };
+    screen.rerender(<RootLayout />);
+    await waitFor(() => expect(mockFresh).toHaveBeenCalledTimes(1));
+    screen.unmount();
+    expect(mockStopFresh).toHaveBeenCalledTimes(1);
+  });
+
   it('plays the branded intro on first open, then continues into the app', async () => {
     mockIntroSeen = false;
     mockSegments.push('(tabs)');
@@ -132,7 +146,7 @@ describe('router layouts', () => {
   it('registers visible and hidden tab routes with safe-area padding', () => {
     mockAuthState = { isAuthenticated: true, isLoading: false, user: { id: 'seller' } };
     render(<TabsLayout />);
-    expect(mockTabsScreen).toHaveBeenCalledTimes(28);
+    expect(mockTabsScreen).toHaveBeenCalledTimes(31);
     const routeNames = mockTabsScreen.mock.calls.map(([props]) => props.name);
     expect(routeNames).toEqual([
       'dashboard',
@@ -151,6 +165,9 @@ describe('router layouts', () => {
       'inventory/add-costs',
       'inventory/aging',
       'inventory/trade',
+      'inventory/scan',
+      'inventory/locations',
+      'inventory/location',
       'inventory/labels',
       'settings/sync-center',
       'settings/import-sales',

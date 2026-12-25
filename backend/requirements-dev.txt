@@ -3,3 +3,5 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-asyncio==1.4.1.post1
 ruff==0.17.4
+zxing-cpp==3.2.2
+pypdfium2==5.16.0

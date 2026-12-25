@@ -1,5 +1,5 @@
 /**
- * Price Labels — pick pairs, choose label printer or Avery sheet, print.
+ * Labels — pick items, choose label printer or Avery sheet, print.
  * The PDF opens in the share sheet (Print / AirPrint / save / send).
  * Each label's QR code scans straight into the Quick Sale cart.
  */
@@ -14,18 +14,23 @@ import { downloadAndShareRemote } from "../../../utils/fileActions";
 import { errorMessage } from "../../../services/errors";
 import { formatCurrency } from "../../../utils/inventory";
 
-const LAYOUTS: { id: api.LabelLayout; label: string; hint: string }[] = [
+import { productLabelsUrl, refreshScanIndex } from "../../../services/scanInventory";
+import type { InventoryLabelLayout } from "../../../services/scanTypes";
+
+const LAYOUTS: { id: InventoryLabelLayout; label: string; hint: string }[] = [
+  { id: "large", label: "Large 3 x 2", hint: "3 x 2 inches" },
   { id: "thermal", label: "Label printer", hint: '2.25" x 1.25" (Rollo, Dymo, Zebra)' },
   { id: "sheet", label: "Avery sheet", hint: "Letter, 30 per page (5160)" },
 ];
 
 export default function LabelsScreen() {
-  const { ids } = useLocalSearchParams<{ ids?: string }>();
+  const { ids, style } = useLocalSearchParams<{ ids?: string; style?: string }>();
+  const [inventory, setInventory] = useState(style === "inventory");
   const [items, setItems] = useState<api.InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set(ids ? ids.split(",").filter(Boolean) : []));
-  const [layout, setLayout] = useState<api.LabelLayout>("thermal");
+  const [layout, setLayout] = useState<InventoryLabelLayout>(inventory ? "large" : "thermal");
   const [perUnit, setPerUnit] = useState(false);
   const [printing, setPrinting] = useState(false);
   const seq = useRef(0);
@@ -72,18 +77,27 @@ export default function LabelsScreen() {
 
   async function print() {
     if (!selected.size || printing) return;
+    // The server caps one file; say so instead of quietly leaving products unlabeled.
+    if (inventory && (selected.size > 200 || count > 600)) {
+      Alert.alert("Inventory labels", "One file holds up to 200 products and 600 labels. Select fewer, then print the rest.");
+      return;
+    }
     setPrinting(true);
     try {
       const token = await api.getToken();
       await downloadAndShareRemote(
-        api.priceLabelsUrl([...selected].slice(0, 200), layout, perUnit),
+        inventory
+          ? productLabelsUrl([...selected], layout, perUnit)
+          : api.priceLabelsUrl([...selected].slice(0, 200), layout === "large" ? "thermal" : layout, perUnit),
         "resqlo-labels.pdf",
         token,
         "application/pdf",
         (status) => `Could not make the labels (${status}).`,
       );
+      // Printing assigns missing Resqlo IDs; learn them now so the labels scan offline.
+      if (inventory) void refreshScanIndex().catch(() => undefined);
     } catch (err) {
-      Alert.alert("Price labels", errorMessage(err, "Could not make the labels."));
+      Alert.alert(inventory ? "Inventory labels" : "Price labels", errorMessage(err, "Could not make the labels."));
     } finally {
       setPrinting(false);
     }
@@ -93,7 +107,16 @@ export default function LabelsScreen() {
     <View style={styles.screen}>
       <View style={styles.controls}>
         <View style={styles.row}>
-          {LAYOUTS.map((l) => (
+          {["Price tag", "Inventory barcode"].map((label, index) => (
+            <Pressable key={label} accessibilityRole="radio" accessibilityState={{ selected: inventory === !!index }}
+              style={[styles.option, inventory === !!index && styles.optionOn]}
+              onPress={() => { setInventory(!!index); if (!index && layout === "large") setLayout("thermal"); }}>
+              <Text style={[styles.optionTitle, inventory === !!index && styles.onText]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.row}>
+          {LAYOUTS.filter(l => inventory || l.id !== "large").map((l) => (
             <Pressable
               key={l.id}
               style={[styles.option, layout === l.id && styles.optionOn]}
@@ -108,18 +131,18 @@ export default function LabelsScreen() {
         </View>
         <Pressable style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: perUnit }} onPress={() => setPerUnit((v) => !v)}>
           <Icon name={perUnit ? "checkbox" : "square-outline"} color={perUnit ? COLORS.primary : COLORS.textSoft} />
-          <Text style={styles.body}>One label per pair in stock</Text>
+          <Text style={styles.body}>{inventory ? "One label per unit" : "One label per unit in stock"}</Text>
         </Pressable>
         <View style={styles.row}>
           <TextInput
             accessibilityLabel="Search items to label"
             style={[styles.input, styles.flex]}
-            placeholder="Search your pairs"
+            placeholder="Search your items"
             placeholderTextColor={COLORS.textSoft}
             value={query}
             onChangeText={setQuery}
           />
-          <Button label={allShown ? "Clear" : "Select all"} variant="secondary" size="sm" onPress={toggleAll} />
+          <Button label={allShown ? "Clear" : "Select all"} variant="secondary" onPress={toggleAll} />
         </View>
       </View>
       {loading && !items.length ? (
@@ -129,7 +152,7 @@ export default function LabelsScreen() {
           data={items}
           keyExtractor={(i) => i.id}
           contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl }}
-          ListEmptyComponent={<Text style={[styles.meta, { textAlign: "center", marginTop: SPACING.lg }]}>No pairs in stock match.</Text>}
+          ListEmptyComponent={<Text style={[styles.meta, { textAlign: "center", marginTop: SPACING.lg }]}>No items in stock match.</Text>}
           renderItem={({ item }) => {
             const on = selected.has(item.id);
             return (
@@ -156,7 +179,7 @@ export default function LabelsScreen() {
       <View style={styles.footer}>
         <Button
           testID="print-labels"
-          label={count ? `Print ${count} label${count === 1 ? "" : "s"}` : "Pick pairs to label"}
+          label={count ? `Print ${count} label${count === 1 ? "" : "s"}` : "Pick items to label"}
           size="lg"
           fullWidth
           leadingIcon="print-outline"

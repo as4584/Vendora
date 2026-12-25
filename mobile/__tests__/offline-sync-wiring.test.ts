@@ -8,7 +8,7 @@ let mockSessionListener: (() => void) | null = null;
 const mockStopNet = jest.fn();
 let mockOnline = true;
 
-jest.mock("../services/offline/inventory", () => ({ flushInBackground: () => mockFlush() }));
+jest.mock("../services/offline/inventory", () => ({ subscribeSync: () => () => {}, getSyncState: async () => ({ pending: 0 }), flushOutbox: async () => {}, flushInBackground: () => mockFlush() }));
 jest.mock("../services/offline/net", () => ({
   initNetwork: () => mockStopNet,
   isOnline: () => mockOnline,
