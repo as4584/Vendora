@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.invoice import Invoice, InvoiceItem, InvoicePayment
 from app.models.inventory import InventoryItem
 from app.models.transaction import Transaction
+from app.services.barcode_rules import sized_rows
 from app.services.inventory import check_availability, deduct_stock
 
 
@@ -68,8 +69,12 @@ def transition_invoice(invoice: Invoice, new_status: str, db: Session) -> Invoic
     if new_status == "paid":
         # The payment, stock and status must commit together. A stock conflict
         # leaves the invoice in its previous state, still payable.
-        process_invoice_payment(invoice, db)
+        process_invoice_payment(invoice, db, "other")
     else:
+        if new_status == "cancelled":
+            from app.services.stripe_service import close_payment_intent
+
+            close_payment_intent(invoice)
         invoice.status = new_status
         db.add(invoice)
         db.commit()
@@ -111,6 +116,9 @@ def check_invoice_item_availability(item: InventoryItem, requested_qty: int, siz
         return
 
     normalized_size = size_label.strip().lower()
+    if not _variant_rows(item) and (item.size or "").strip().lower() == normalized_size:
+        check_availability(item, requested_qty)  # it only comes in this one size
+        return
     for variant in _variant_rows(item):
         if str(variant.get("size") or "").strip().lower() != normalized_size:
             continue
@@ -145,10 +153,22 @@ def check_invoice_item_availability(item: InventoryItem, requested_qty: int, siz
     )
 
 
+def sold_size(item: InventoryItem, size_label: str | None, strict: bool = True) -> str | None:
+    """The size a sale takes stock from. Guessing would leave the wrong size on the shelf count."""
+    if size_label:
+        return size_label
+    in_stock = [size for size, units in sized_rows(item) if units]
+    if len(in_stock) > 1 and strict:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
+            "error": "size_needed", "message": f"Pick which size of '{item.name}' you sold.", "item_id": str(item.id),
+        })
+    return in_stock[0] if len(in_stock) == 1 else None
+
+
 def _deduct_variant_quantity(item: InventoryItem, size_label: str | None, quantity: int) -> None:
     if not size_label:
         return
-    variants = _variant_rows(item)
+    variants = [dict(v) if isinstance(v, dict) else {} for v in _variant_rows(item)]
     normalized_size = size_label.strip().lower()
     for variant in variants:
         if str(variant.get("size") or "").strip().lower() != normalized_size:
@@ -222,7 +242,8 @@ def _deduct_invoice_stock(invoice: Invoice, items: list[InvoiceItem], db: Sessio
         item.actual_sell_price = inv_item.unit_price
         db.add(item)
         idem_key = f"invoice:{invoice.id}:invitem:{inv_item.id}:pay"
-        _deduct_variant_quantity(item, inv_item.size_label, inv_item.quantity)
+        # Money already taken is never refused here, so an unnamed size is only filled in when it is certain.
+        _deduct_variant_quantity(item, sold_size(item, inv_item.size_label, strict=False), inv_item.quantity)
         deduct_stock(
             db,
             item,
@@ -291,6 +312,11 @@ def record_invoice_payment(
             },
         )
 
+    if method != "stripe":
+        from app.services.stripe_service import close_payment_intent
+
+        close_payment_intent(invoice)
+
     items = (
         db.query(InvoiceItem)
         .filter(InvoiceItem.invoice_id == invoice.id)
@@ -352,7 +378,7 @@ def record_invoice_payment(
     return payment
 
 
-def process_invoice_payment(invoice: Invoice, db: Session) -> None:
+def process_invoice_payment(invoice: Invoice, db: Session, method: str = "stripe") -> None:
     """Pay whatever balance is left in one go (manual "mark paid" or the
     Stripe webhook). Goes through record_invoice_payment so it shares the
     same transaction and cost rules as partial payments.
@@ -361,7 +387,6 @@ def process_invoice_payment(invoice: Invoice, db: Session) -> None:
     """
     paid_before = _money(invoice.amount_paid)
     balance = _money(invoice.total) - paid_before
-    method = "stripe" if invoice.stripe_payment_intent_id else "other"
     if balance <= 0:
         if paid_before == 0:
             # A $0 invoice still hands over its goods.

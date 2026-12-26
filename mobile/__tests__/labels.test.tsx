@@ -1,29 +1,41 @@
+/** Labels list: tap one to see its label, or pick several by photo and print them together. */
 import React from 'react';
-import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
 import * as apiMock from '../services/api';
 import LabelsScreen from '../app/(tabs)/inventory/labels';
 import { itemIdFromScan } from '../utils/labels';
-import { downloadAndShareRemote } from '../utils/fileActions';
+import { replaceSession } from '../services/session';
 
-let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
-jest.mock('../utils/fileActions', () => ({ downloadAndShareRemote: jest.fn(async () => undefined) }));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) },
+}));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock('expo-print', () => ({ printAsync: jest.fn(async () => undefined) }));
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'cache/', downloadAsync: jest.fn(async (_u: string, uri: string) => ({ uri, status: 200 })),
+}));
+jest.mock('../services/scanInventory', () => ({ refreshScanIndex: jest.fn(async () => true) }));
 jest.mock('../services/api', () => ({
+  API_BASE_URL: 'https://api.test/api/v1',
   listItems: jest.fn(),
   getToken: jest.fn(async () => 'tok'),
-  priceLabelsUrl: jest.requireActual('../services/api').priceLabelsUrl,
 }));
 
 const api = apiMock as jest.Mocked<typeof apiMock>;
-const share = downloadAndShareRemote as jest.Mock;
-const A = { id: 'a', name: 'Jordan 4', size: '10', expected_sell_price: '250.00', quantity: 2 } as any;
-const B = { id: 'b', name: 'Dunk Low', size: null, expected_sell_price: null, quantity: 1 } as any;
+const A = { id: 'a', name: 'Jordan 4', size: '10', expected_sell_price: '250.00', quantity: 2, custom_attributes: {} } as any;
+const B = { id: 'b', name: 'Dunk Low', size: null, expected_sell_price: null, quantity: 1, custom_attributes: {} } as any;
+const page = (items: unknown[], pages = 1) => ({ items, total: items.length, page: 1, per_page: 50, pages }) as any;
 
 async function ready() {
   const screen = render(<LabelsScreen />);
-  await act(async () => { jest.advanceTimersByTime(250); });
-  await waitFor(() => screen.getByLabelText('Label for Jordan 4'));
+  await screen.findByLabelText('Label for Jordan 4');
   return screen;
 }
 
@@ -36,86 +48,58 @@ describe('label QR parsing', () => {
   });
 });
 
-describe('price labels screen', () => {
+describe('labels list', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.useFakeTimers();
-    mockParams = {};
-    api.listItems.mockResolvedValue({ items: [A, B], total: 2, page: 1, per_page: 100, pages: 1 } as any);
-    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  });
-  afterEach(() => jest.useRealTimers());
-
-  it('prints selected pairs on a label printer', async () => {
-    const screen = await ready();
-    expect(screen.getByText('Pick items to label')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
-    expect(screen.getByText('Print 1 label')).toBeTruthy();
-    await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
-    expect(share).toHaveBeenCalledWith(
-      expect.stringContaining('/inventory/labels.pdf?ids=a&layout=thermal&per_unit=false'),
-      'resqlo-labels.pdf', 'tok', 'application/pdf', expect.any(Function),
-    );
-    expect(share.mock.calls[0][4](500)).toBe('Could not make the labels (500).');
+    replaceSession('seller');
+    api.listItems.mockResolvedValue(page([A, B]));
   });
 
-  it('selects all, one per pair on an Avery sheet, and unselects', async () => {
-    mockParams = { ids: 'a,zzz' };
+  it('tapping one opens its label', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Select all'));
-    fireEvent.press(screen.getByText('One label per unit in stock'));
-    expect(screen.getByText('Print 4 labels')).toBeTruthy(); // 2 + 1 + the preselected pair not shown
-    fireEvent.press(screen.getByText('Avery sheet'));
-    await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
-    expect(share.mock.calls[0][0]).toContain('ids=a%2Czzz%2Cb&layout=sheet&per_unit=true');
-    fireEvent.press(screen.getByText('Clear'));
-    fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
-    fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
-    expect(screen.getByText('Print 1 label')).toBeTruthy();
+    expect(screen.getByText('Size 10 · $250.00 · 2 in stock')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Label for Dunk Low'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/inventory/label', params: { id: 'b' } });
   });
 
-  it('searches, handles errors and empty results', async () => {
+  it('picks several and prints a label for every one in stock, or one each', async () => {
     const screen = await ready();
-    api.listItems.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.press(screen.getByText('Pick several'));
+    expect(screen.getByText('Nothing picked yet')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
+    fireEvent.press(screen.getByLabelText('Label for Dunk Low'));
+    fireEvent.press(screen.getByLabelText('Label for Dunk Low'));
+    fireEvent.press(screen.getByLabelText('Label for Dunk Low'));
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.press(screen.getByText('Print labels for 2 items')); });
+    const url = new URL((FileSystem.downloadAsync as jest.Mock).mock.calls[0][0]);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ ids: 'a,b', style: 'label', per_unit: 'true', w: '2', h: '1' });
+    expect(Print.printAsync).toHaveBeenCalled();
+    expect(screen.getByText('Your labels are ready.')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('A label for every one in stock'));
+    await act(async () => { fireEvent.press(screen.getByText('Print labels for 2 items')); });
+    expect(new URL((FileSystem.downloadAsync as jest.Mock).mock.calls[1][0]).searchParams.get('per_unit')).toBe('false');
+    (FileSystem.downloadAsync as jest.Mock).mockResolvedValueOnce({ uri: 'x', status: 422 });
+    await act(async () => { fireEvent.press(screen.getByText('Print labels for 2 items')); });
+    expect(screen.getByText('That is more labels than fit in one print. Print fewer at a time.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Cancel'));
+    expect(screen.queryByText(/Print labels for/)).toBeNull();
+  });
+
+  it('searches, shows more, and handles errors and empty results', async () => {
+    api.listItems.mockResolvedValueOnce(page([A], 2));
+    const screen = await ready();
+    api.listItems.mockResolvedValueOnce(page([A, B]));
+    await act(async () => { fireEvent.press(screen.getByText('Show more')); });
+    expect(api.listItems).toHaveBeenLastCalledWith({ perPage: 50, page: 2, availableOnly: true });
+    expect(screen.getByLabelText('Label for Dunk Low')).toBeTruthy();
+
+    api.listItems.mockRejectedValueOnce(new Error('down'));
+    fireEvent.changeText(screen.getByLabelText('Search items to label'), 'dunk');
+    fireEvent.press(await screen.findByText('Could not load. Try again'));
+    await waitFor(() => expect(api.listItems).toHaveBeenLastCalledWith({ perPage: 50, page: 1, availableOnly: true, q: 'dunk' }));
+    api.listItems.mockResolvedValueOnce(page([]));
     fireEvent.changeText(screen.getByLabelText('Search items to label'), 'zzz');
-    await act(async () => { jest.advanceTimersByTime(250); });
-    expect(api.listItems).toHaveBeenLastCalledWith({ perPage: 100, availableOnly: true, q: 'zzz' });
-    expect(screen.getByText('No items in stock match.')).toBeTruthy();
-
-    api.listItems.mockResolvedValueOnce({ items: [A], total: 1 } as any);
-    fireEvent.changeText(screen.getByLabelText('Search items to label'), '');
-    await act(async () => { jest.advanceTimersByTime(250); });
-    fireEvent.press(screen.getByLabelText('Label for Jordan 4'));
-    share.mockRejectedValueOnce(new Error('Could not make the labels (500).'));
-    await act(async () => { fireEvent.press(screen.getByTestId('print-labels')); });
-    expect(Alert.alert).toHaveBeenCalledWith('Price labels', 'Could not make the labels (500).');
+    expect(await screen.findByText('No items in stock match.')).toBeTruthy();
   });
-});
-
-jest.mock('../services/scanInventory', () => ({ productLabelsUrl: jest.fn(() => 'product.pdf'), refreshScanIndex: jest.fn(async () => true) }));
-it('opens inventory labels from route params', async () => {
-  jest.useFakeTimers();
-  mockParams = { style: 'inventory', ids: 'a' };
-  api.listItems.mockResolvedValue({ items: [A] } as any);
-  const screen = await ready();
-  fireEvent.press(screen.getByText('Large 3 x 2'));
-  fireEvent.press(screen.getByText('One label per unit'));
-  await act(async () => fireEvent.press(screen.getByTestId('print-labels')));
-  expect(share).toHaveBeenCalledWith('product.pdf', expect.any(String), 'tok', 'application/pdf', expect.any(Function));
-  expect(jest.requireMock('../services/scanInventory').refreshScanIndex).toHaveBeenCalled();
-  jest.useRealTimers();
-});
-it('says so instead of silently leaving products unlabeled', async () => {
-  jest.useFakeTimers();
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  share.mockClear();
-  mockParams = { style: 'inventory', ids: Array.from({ length: 201 }, (_, i) => `i${i}`).join(',') };
-  api.listItems.mockResolvedValue({ items: [A] } as any);
-  const screen = await ready();
-  await act(async () => fireEvent.press(screen.getByTestId('print-labels')));
-  expect(alert).toHaveBeenCalledWith('Inventory labels', expect.stringContaining('up to 200 products'));
-  expect(share).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Price tag'));
-  expect(screen.queryByText('Large 3 x 2')).toBeNull();
-  jest.useRealTimers();
 });

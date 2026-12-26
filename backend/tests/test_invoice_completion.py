@@ -206,3 +206,21 @@ class TestInvoiceCrudCompletion:
         assert response.json()["filename"] == "invoice-INV0002.pdf"
         assert response.json()["pdf_base64"] == "JVBERi10ZXN0"
         assert observed == {"invoice_id": second["id"], "count": 1, "number": "INV0002"}
+
+
+def test_item_with_one_size_can_be_invoiced_and_paid(client, auth_headers, db, test_user):
+    """The app names the size of a one-size item; that used to be refused as 'not available'."""
+    item = InventoryItem(user_id=test_user.id, name="White Low", size="9", quantity=3, status="in_stock")
+    db.add(item)
+    db.commit()
+
+    def bill(quantity, size="9"):
+        return client.post("/api/v1/invoices", headers=auth_headers, json={"customer_name": "Sam", "items": [{
+            "description": "White Low", "quantity": quantity, "unit_price": "115.00", "inventory_item_id": str(item.id), "size_label": size}]})
+    made = bill(2)
+    assert made.status_code == 201, made.text
+    assert bill(4).status_code == bill(1, "10").status_code == 409
+    paid = client.post(f"/api/v1/invoices/{made.json()['id']}/payments", headers=auth_headers, json={"amount": "230.00", "method": "zelle"})
+    assert paid.status_code in (200, 201), paid.text
+    db.refresh(item)
+    assert item.quantity == 1

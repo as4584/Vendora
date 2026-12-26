@@ -1,0 +1,131 @@
+[
+  {
+    "title": "Jacquard Monogram Cotton Wreath Leather Yoke Puffer Black",
+    "handle": "jacquard-monogram-cotton-wreath-puffer-black",
+    "vendor": "DENIM TEARS",
+    "product_type": "Puffer Jacket",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 2,
+        "values": [
+          "Black"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 47364138008745,
+        "price": "698.00",
+        "compare_at_price": "698.00",
+        "title": "XS / Black",
+        "option1": "XS",
+        "option2": "Black",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0258/6102/9962/files/Leather_Yoke_Jacquard_Puffer_Front.jpg?v=1796240932"
+      }
+    ]
+  },
+  {
+    "title": "Hibiscus Cotton Wreath N-3B Parka White/Black",
+    "handle": "hawaiian-wreath-puffer-coat-white-black",
+    "vendor": "DENIM TEARS",
+    "product_type": "Puffer Jacket",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 2,
+        "values": [
+          "Black"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 47364137943209,
+        "price": "418.00",
+        "compare_at_price": "418.00",
+        "title": "XS / Black",
+        "option1": "XS",
+        "option2": "Black",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0258/6102/9962/files/Hawaiian_Wreath_Puffer_Black_Front_Hood.jpg?v=1796241248"
+      }
+    ]
+  },
+  {
+    "title": "Embossed Cotton Wreath Leather Parka Black",
+    "handle": "embossed-cotton-wreath-leather-coat-black",
+    "vendor": "DENIM TEARS",
+    "product_type": "Leather Jacket",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 2,
+        "values": [
+          "Black"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 47364137386153,
+        "price": "1098.00",
+        "compare_at_price": "1098.00",
+        "title": "XS / Black",
+        "option1": "XS",
+        "option2": "Black",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0258/6102/9962/files/Wreath_Leather_Parka_Black_Front-Hood.jpg?v=1796241509"
+      }
+    ]
+  }
+]

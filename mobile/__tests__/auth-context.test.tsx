@@ -144,9 +144,9 @@ describe('AuthProvider', () => {
   it('removes a partial session if profile loading fails after login', async () => {
     await renderProvider();
     mockedApi.getMe.mockRejectedValueOnce(new Error('profile unavailable'));
-    await expect(currentAuth.signIn('owner@vendora.test', 'secret123')).rejects.toThrow(
-      'profile unavailable',
-    );
+    await act(async () => {
+      await expect(currentAuth.signIn('owner@vendora.test', 'secret123')).rejects.toThrow('profile unavailable');
+    });
     expect(mockedApi.clearToken).toHaveBeenCalledTimes(1);
     expect(currentAuth.isAuthenticated).toBe(false);
   });

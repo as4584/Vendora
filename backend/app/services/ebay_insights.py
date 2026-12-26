@@ -393,11 +393,11 @@ async def import_order_now(db: Session, user_id: uuid.UUID, order_id: str) -> bo
     order = await seller.call("GET", f"/sell/fulfillment/v1/order/{order_id}")
     if not order:
         return False
-    _, created = ebay_service._upsert_transaction(db, user_id, order)
+    sale, created = ebay_service._upsert_transaction(db, user_id, order)
     db.flush()
     ebay_service._apply_order_stock(db, user_id, order)
     db.commit()
-    if created:
+    if created and sale.status == "completed":  # not one that was already cancelled
         await notify_ebay_sales(db, user_id, [order])
     return True
 

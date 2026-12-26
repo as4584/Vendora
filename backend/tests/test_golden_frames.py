@@ -83,7 +83,7 @@ class TestGoldenFrameRefundAdjust:
             headers=auth_headers,
         ).json()
         assert refund["is_refund"] is True
-        assert refund["net_amount"] == "-175.00"  # -(180 - 5)
+        assert refund["net_amount"] == "-180.00"  # the card company keeps its 5.00
 
         # 4. Item reverted
         updated_item = client.get(f"/api/v1/inventory/{item['id']}", headers=auth_headers).json()

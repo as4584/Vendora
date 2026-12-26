@@ -1,0 +1,38 @@
+[
+  {
+    "title": "PASSPORT JACKET [WHITE]",
+    "handle": "passport-jacket-white",
+    "vendor": "Vale Forever",
+    "product_type": "Coats & Jackets",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 56904221327732,
+        "price": "250.00",
+        "compare_at_price": null,
+        "title": "XS",
+        "option1": "XS",
+        "option2": null,
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0286/0964/2555/files/2610_VALLEY-DREAMS_WORDMARK-PATCHWORK_LEATHER-BOMBER-JACKET_WHT_LD_001.jpg?v=1794949114"
+      }
+    ]
+  }
+]

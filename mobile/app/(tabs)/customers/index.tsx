@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import * as api from "../../../services/api";
 import { Card, HeaderTitle, Icon, IconCircle, Pill } from "../../../components/ui";
 import { customerContact } from "../../../components/CustomerPicker";
@@ -28,10 +28,10 @@ export default function CustomersScreen() {
     }
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const timer = setTimeout(() => void load(query), query ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [load, query]);
+  }, [load, query]));
 
   return (
     <ScrollView

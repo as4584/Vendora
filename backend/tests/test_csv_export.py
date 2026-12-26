@@ -8,7 +8,6 @@ import io
 from app.models.inventory import InventoryItem
 from app.services.csv_export import (
     _image_formula,
-    _resolved_photo,
     _size_breakdown,
     _variant_rows,
     export_inventory_warehouse_csv,
@@ -17,9 +16,6 @@ from app.services.csv_export import (
 
 class TestCSVHelperEdges:
     def test_photo_formula_and_legacy_fallbacks(self):
-        item = InventoryItem(name="Photo", quantity=1, custom_attributes={"photo_front": "https://legacy.test/a.jpg"})
-        assert _resolved_photo(item, "photo_front") == "https://legacy.test/a.jpg"
-        assert _resolved_photo(item, "photo_back") == ""
         assert _image_formula("") == ""
         assert _image_formula('https://example.test/a"b.jpg') == '=IMAGE("https://example.test/a""b.jpg")'
 
@@ -213,3 +209,15 @@ class TestCSVExportContent:
         reader = csv.reader(io.StringIO(resp.content.decode("utf-8-sig")))
         rows = list(reader)
         assert len(rows) == 1  # header only
+
+
+def test_photos_saved_in_the_app_stay_out_of_the_csv(db, test_user):
+    """They made a 1.5 GB file no spreadsheet could open. Links still come along, old ones too."""
+    from app.services.csv_export import export_inventory_csv
+    for name, extra in (("Saved", {"photo_front_url": "data:image/png;base64,AAAA"}),
+                        ("Linked", {"photo_front_url": "https://img.test/a.jpg"}),
+                        ("Old", {"custom_attributes": {"photo_front": "https://img.test/old.jpg", "photo_back": "data:x"}})):
+        db.add(InventoryItem(user_id=test_user.id, name=name, quantity=1, status="in_stock", **extra))
+    db.commit()
+    out = export_inventory_csv(db, test_user.id)
+    assert "data:" not in out and "https://img.test/a.jpg" in out and "https://img.test/old.jpg" in out

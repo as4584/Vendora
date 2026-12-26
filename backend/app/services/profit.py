@@ -33,6 +33,11 @@ def calculate_net_amount(
     return Decimal(str(gross_amount)) - Decimal(str(fee_amount))
 
 
+def fee_returned(refund: Transaction) -> Decimal:
+    """The part of the sale's fee this refund gave back: all of it for an undone sale, none for a real refund."""
+    return abs(Decimal(refund.gross_amount or 0)) + Decimal(refund.net_amount or 0)
+
+
 def calculate_item_profit(
     actual_sell_price: Decimal,
     buy_price: Decimal,
@@ -134,6 +139,9 @@ def get_inventory_value(db: Session, user_id) -> dict:
                 else_=Decimal("0.00"),
             )
         ), Decimal("0.00")).label("total_expected"),
+        func.coalesce(func.sum(InventoryItem.quantity), 0).label("units"),
+        func.count().filter(InventoryItem.quantity > 0, InventoryItem.expected_sell_price.is_(None)).label("no_price"),
+        func.count().filter(InventoryItem.quantity > 0, InventoryItem.buy_price.is_(None)).label("no_cost"),
     ).filter(
         InventoryItem.user_id == user_id,
         InventoryItem.status.in_(["in_stock", "listed"]),
@@ -147,6 +155,9 @@ def get_inventory_value(db: Session, user_id) -> dict:
         "total_inventory_value": total_cost,
         "total_expected_value": total_expected,
         "potential_profit": total_expected - total_cost,
+        "units_in_stock": int(result.units) if result else 0,
+        "items_missing_price": result.no_price if result else 0,
+        "items_missing_cost": result.no_cost if result else 0,
     }
 
 

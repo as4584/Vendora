@@ -1,6 +1,6 @@
 /**
- * Live box scanner: stability voting (pure), the scanner UI with the native
- * VisionKit view mocked, and the native module wrapper's fallbacks.
+ * Live box scanner: stability voting (pure) and the scanner UI with the native
+ * VisionKit view mocked. The native module wrapper is in label-reader.test.ts.
  */
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
@@ -190,48 +190,5 @@ describe('LiveBoxScanner', () => {
     expect(onUnavailable).toHaveBeenCalledWith('Allow camera access');
     act(() => mockNativeProps.onScanError({ nativeEvent: undefined }));
     expect(onUnavailable).toHaveBeenLastCalledWith("Live scanning isn't available.");
-  });
-});
-
-describe('label-reader native wrapper', () => {
-  afterEach(() => {
-    jest.resetModules();
-    jest.dontMock('expo-modules-core');
-  });
-
-  function load(native: unknown) {
-    jest.resetModules();
-    jest.unmock('../modules/label-reader');
-    const viewManager = jest.fn(() => 'LiveView');
-    jest.doMock('expo-modules-core', () => ({
-      requireOptionalNativeModule: () => native,
-      requireNativeViewManager: viewManager,
-    }));
-    return { mod: require('../modules/label-reader'), viewManager };
-  }
-
-  it('reports nothing available without the native module', async () => {
-    const { mod } = load(null);
-    expect(mod.isLabelReaderAvailable()).toBe(false);
-    expect(await mod.readLabelText('file:///x.jpg')).toEqual([]);
-    expect(await mod.isLiveScanAvailable()).toBe(false);
-    expect(mod.getLiveScannerView()).toBeNull();
-  });
-
-  it('asks the native module and caches the view', async () => {
-    const native = {
-      isAvailable: true,
-      recognize: jest.fn(async () => ['US 10']),
-      isLiveScanAvailable: jest.fn(async () => true),
-    };
-    const { mod, viewManager } = load(native);
-    expect(mod.isLabelReaderAvailable()).toBe(true);
-    expect(await mod.readLabelText('file:///x.jpg')).toEqual(['US 10']);
-    expect(await mod.isLiveScanAvailable()).toBe(true);
-    expect(mod.getLiveScannerView()).toBe('LiveView');
-    expect(mod.getLiveScannerView()).toBe('LiveView');
-    expect(viewManager).toHaveBeenCalledTimes(1);
-    native.isLiveScanAvailable.mockRejectedValueOnce(new Error('boom'));
-    expect(await mod.isLiveScanAvailable()).toBe(false);
   });
 });

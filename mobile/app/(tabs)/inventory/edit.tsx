@@ -24,11 +24,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as api from "../../../services/api";
+import { errorMessage } from "../../../services/errors";
 import { ScannerOverlay } from "../../../components/ScannerOverlay";
 
 import { BRAND, COLORS } from "../../../theme/tokens";
 import { SCANNER_BARCODE_TYPES } from "../../../utils/barcodeRules";
 import { Button, IconButton } from "../../../components/Button";
+import { useAttempt } from "../../../components/useAttempt";
 const CLOTHING_KEYWORDS = [
     "clothing", "apparel", "shirt", "pants", "jeans", "dress", "jacket",
     "hoodie", "sweater", "shorts", "shoes", "sneakers", "boots", "sandals",
@@ -47,6 +49,7 @@ export default function EditItemScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const [loadingItem, setLoadingItem] = useState(Boolean(id));
     const [saving, setSaving] = useState(false);
+    const attempt = useAttempt();
 
     // Form state
     const [name, setName] = useState("");
@@ -64,8 +67,9 @@ export default function EditItemScreen() {
 
     // Quantity + variants
     const [quantity, setQuantity] = useState(1);
-    // Stock when the screen loaded, so saving applies only this edit's change.
-    const [loadedQuantity, setLoadedQuantity] = useState<number | undefined>(undefined);
+    // The item as it was when the screen loaded: saving sends only what this edit changed,
+    // so it never undoes a sale or a price set on another phone meanwhile.
+    const [loaded, setLoaded] = useState<api.InventoryItem | null>(null);
     const [variants, setVariants] = useState<api.SizeVariant[]>([]);
     const [newVariantSize, setNewVariantSize] = useState("");
 
@@ -108,7 +112,7 @@ export default function EditItemScreen() {
                         : ""
                 );
                 setQuantity(item.quantity ?? 1);
-                setLoadedQuantity(item.quantity ?? undefined);
+                setLoaded(item);
 
                 const v = item.custom_attributes?.variants;
                 if (Array.isArray(v)) setVariants(v as api.SizeVariant[]);
@@ -220,7 +224,8 @@ export default function EditItemScreen() {
             Alert.alert("Duplicate", "That size is already listed.");
             return;
         }
-        setVariants((prev) => [...prev, { size: s, quantity: 1 }]);
+        // The first size named is the one already in stock.
+        setVariants((prev) => [...prev, { size: s, quantity: prev.length ? 1 : Math.max(1, quantity) }]);
         setNewVariantSize("");
     };
 
@@ -245,47 +250,48 @@ export default function EditItemScreen() {
         }
         setSaving(true);
         try {
-            const clothingMode = isSizeCategory(category);
-            const totalQty = clothingMode
-                ? variants.reduce((acc, v) => acc + v.quantity, 0)
-                : quantity;
-
-            const existingAttrs: Record<string, any> = {};
-
-            // Preserve/update brand
-            if (brand.trim()) {
-                existingAttrs.brand = brand.trim();
-            }
-
-            // Preserve/update variants
-            if (clothingMode && variants.length > 0) {
-                existingAttrs.variants = variants;
-            }
-
-            const payload: api.UpdateItemPayload = {
-                name: name.trim(),
-                category: category.trim() || undefined,
-                sku: sku.trim() || undefined,
-                upc: upc.trim() || undefined,
-                size: size.trim() || undefined,
-                color: color.trim() || undefined,
-                condition: condition.trim() || undefined,
-                buy_price: buyPrice.trim() || undefined,
-                expected_sell_price: expectedPrice.trim() || undefined,
-                actual_sell_price: actualPrice.trim() || undefined,
-                platform: platform.trim() || undefined,
-                quantity: totalQty,
-                expected_quantity: loadedQuantity,
-                custom_attributes: existingAttrs,
+            const before = loaded!;
+            const payload: Record<string, unknown> = {};
+            const text = {
+                name, category, sku, upc, size, color, condition, platform,
+                buy_price: buyPrice, expected_sell_price: expectedPrice, actual_sell_price: actualPrice,
             };
+            for (const [field, value] of Object.entries(text)) {
+                const typed = value.trim();
+                if (typed !== String(before[field as keyof api.InventoryItem] ?? "")) payload[field] = typed || null;
+            }
+            const oldAttrs = before.custom_attributes ?? {};
+            const oldSizes: api.SizeVariant[] = Array.isArray(oldAttrs.variants) ? oldAttrs.variants : [];
+            const attrs: Record<string, unknown> = {};
+            if (brand.trim() !== (oldAttrs.brand ?? "")) attrs.brand = brand.trim() || null;
+            const sizesChanged = JSON.stringify(variants) !== JSON.stringify(oldSizes);
+            if (sizesChanged) {
+                attrs.variants = variants;
+                payload.expected_variants = oldSizes;
+            }
+            if (Object.keys(attrs).length) payload.custom_attributes = attrs;
+            const total = variants.length ? variants.reduce((acc, v) => acc + v.quantity, 0) : quantity;
+            if (sizesChanged || total !== before.quantity) {
+                payload.quantity = total;
+                payload.expected_quantity = before.quantity;
+                // Saving again after a failed photo must not count the stock twice.
+                payload.client_request_id = attempt({ id, payload });
+            }
 
-            const updated = await api.updateItem(id, payload);
+            const updated = Object.keys(payload).length ? await api.updateItem(id, payload as api.UpdateItemPayload) : before;
+            // Saved: from here on, only what changes after this.
+            setLoaded(updated);
             if (frontChanged || backChanged) {
-                await api.uploadItemPhotos(
-                    updated.id,
-                    frontChanged ? frontPhoto : undefined,
-                    backChanged ? backPhoto : undefined,
-                );
+                try {
+                    await api.uploadItemPhotos(
+                        updated.id,
+                        frontChanged ? frontPhoto : undefined,
+                        backChanged ? backPhoto : undefined,
+                    );
+                } catch (err) {
+                    Alert.alert("The photo didn't save", `Everything else did. ${errorMessage(err, "Try the photo again.")}`);
+                    return;
+                }
             }
 
             Alert.alert("Updated", "Item changes saved", [
@@ -318,11 +324,6 @@ export default function EditItemScreen() {
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
             >
-                {/* Back button */}
-                <Button label="← Back" variant="primary" size="md" onPress={back} />
-
-                <Text style={styles.screenTitle}>Edit Item</Text>
-
                 {/* ── Photos ── */}
                 <Text style={styles.sectionTitle}>Photos</Text>
                 <View style={styles.photoRow}>
@@ -411,10 +412,10 @@ export default function EditItemScreen() {
                 </View>
 
                 {/* UPC with barcode scan */}
-                <Text style={styles.label}>UPC / Barcode</Text>
+                <Text style={styles.label}>Barcode (UPC)</Text>
                 <View style={styles.skuRow}>
                     <TextInput
-                        accessibilityLabel="UPC or Barcode"
+                        accessibilityLabel="Barcode (UPC)"
                         style={[styles.input, styles.skuInput]}
                         placeholder="Scan or type barcode"
                         placeholderTextColor={COLORS.textSoft}
@@ -511,7 +512,7 @@ export default function EditItemScreen() {
                 />
 
                 {/* ── Sizes (clothing / footwear) ── */}
-                {isSizeCategory(category) && (
+                {(variants.length > 0 || isSizeCategory(category)) && (
                     <>
                         <Text style={styles.sectionTitle}>Sizes & Quantities</Text>
                         <Text style={styles.sizeHint}>
@@ -543,14 +544,16 @@ export default function EditItemScreen() {
                             />
                             <Button label="+ Add Size" variant="secondary" size="sm" onPress={addVariant} accessibilityLabel="Add Size" />
                         </View>
-                        <Text style={styles.sizeHint}>
-                            Total units: {variants.reduce((a, v) => a + v.quantity, 0)}
-                        </Text>
+                        {variants.length > 0 && (
+                            <Text style={styles.sizeHint}>
+                                Total: {variants.reduce((a, v) => a + v.quantity, 0)}
+                            </Text>
+                        )}
                     </>
                 )}
 
-                {/* ── Quantity (non-size categories) ── */}
-                {!isSizeCategory(category) && (
+                {/* ── Quantity (nothing split into sizes) ── */}
+                {variants.length === 0 && (
                     <>
                         <Text style={styles.sectionTitle}>Quantity</Text>
                         <View style={styles.qtyRow}>
@@ -602,12 +605,6 @@ const styles = StyleSheet.create({
     content: { padding: 20, paddingBottom: 50 },
     backBtn: { marginBottom: 8, alignSelf: "flex-start" },
     backBtnText: { color: COLORS.primary, fontSize: 16, fontWeight: "600" },
-    screenTitle: {
-        color: COLORS.text,
-        fontSize: 22,
-        fontWeight: "600",
-        marginBottom: 16,
-    },
     sectionTitle: {
         fontSize: 17,
         fontWeight: "600",

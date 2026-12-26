@@ -32,7 +32,7 @@ export function GetStarted({ userId, totalItems, itemsSold }: GetStartedProps) {
   }, [userId]);
 
   const steps = [
-    { key: "item", label: "Add your first item", done: totalItems > 0, route: "/inventory/add" },
+    { key: "item", label: "Add your first item", done: totalItems > 0, route: "/inventory/scan" },
     { key: "sale", label: "Record your first sale", done: itemsSold > 0, route: "/inventory/sale" },
     { key: "connect", label: "Connect eBay or StockX", done: connected, route: "/settings" },
   ];

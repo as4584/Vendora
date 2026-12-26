@@ -11,7 +11,7 @@ codes), so a scan can't rely on manufacturer UPCs alone:
 """
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, text
 
 from app.models.base import Base, TimestampMixin
 
@@ -48,9 +48,15 @@ class ItemBarcode(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("user_id", "code", name="uq_item_barcodes_user_code"),
         Index("ix_item_barcodes_item", "inventory_item_id"),
+        Index("uq_item_barcodes_identifier", "inventory_item_id", "size_key", unique=True,
+              postgresql_where=text("is_identifier")),
     )
 
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     inventory_item_id = Column(Uuid, ForeignKey("inventory_items.id", ondelete="CASCADE"), nullable=False)
     code = Column(String(64), nullable=False)
+    # Which size this code means, folded like services.barcode_rules.size_key. "" = the item as a whole.
+    size_key = Column(String(50), nullable=False, default="", server_default="")
+    # The one permanent code printed on that size's labels.
+    is_identifier = Column(Boolean, nullable=False, default=False, server_default="false")

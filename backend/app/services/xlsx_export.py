@@ -106,7 +106,10 @@ def export_inventory_xlsx(db: Session, user_id) -> bytes:
 
         has_image = False
         for key, col in (("photo_front", front_col), ("photo_back", back_col)):
-            png = _decode_image(_resolved_photo(item, key))
+            # The little copy is the front photo unless there is only a back one.
+            back = key == "photo_back" and db.query(InventoryItem.photo_back_url).filter_by(id=item.id).scalar()
+            photo = back or (item.photo_thumb if key == "photo_front" else None) or (item.custom_attributes or {}).get(key)
+            png = _decode_image(photo)
             if png:
                 xlimg = XLImage(io.BytesIO(png))
                 xlimg.width, xlimg.height = _THUMB_PX, _THUMB_PX

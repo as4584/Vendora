@@ -156,10 +156,7 @@ export async function deleteLocation(id: string): Promise<void> {
 export async function generateIdentifiers(itemIds: string[]): Promise<GeneratedIdentifier[]> {
   return mutate("/identifiers/generate", { item_ids: itemIds });
 }
-/** Absolute authenticated PDF URLs (use with downloadAndShareRemote). */
-export function productLabelsUrl(ids: string[], layout: InventoryLabelLayout, perUnit: boolean): string {
-  return `${API_BASE_URL}/inventory/labels.pdf?${new URLSearchParams({ ids: ids.join(","), layout, per_unit: String(perUnit), style: "inventory" })}`;
-}
+/** Absolute authenticated PDF URL (use with downloadAndShareRemote). */
 export function locationLabelsUrl(ids: string[], layout: InventoryLabelLayout): string {
   return `${API_BASE_URL}/inventory/locations/labels.pdf?${new URLSearchParams({ ids: ids.join(","), layout })}`;
 }

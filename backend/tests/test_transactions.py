@@ -252,8 +252,15 @@ class TestRefund:
         assert refund_resp.status_code == 201
         refund = refund_resp.json()
         assert refund["is_refund"] is True
-        assert refund["net_amount"] == "-95.00"  # -(100 - 5)
+        assert refund["net_amount"] == "-100.00"  # the card company keeps its 5.00
         assert refund["original_transaction_id"] == txn["id"]
+
+    def test_undoing_a_sale_takes_the_fee_back_too(self, client, auth_headers):
+        txn = client.post("/api/v1/transactions", json={
+            "method": "card", "gross_amount": "100.00", "fee_amount": "5.00"}, headers=auth_headers).json()
+        undone = client.post(f"/api/v1/transactions/{txn['id']}/refund", json={"undo": True}, headers=auth_headers).json()
+        assert undone["net_amount"] == "-95.00"
+        assert client.get("/api/v1/dashboard", headers=auth_headers).json()["net_profit_all_time"] == "0.00"
 
     def test_refund_reverts_item_to_in_stock(self, client, auth_headers):
         """Refund reverts item back to in_stock if currently sold."""

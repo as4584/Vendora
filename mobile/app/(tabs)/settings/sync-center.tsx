@@ -174,9 +174,9 @@ export default function SyncCenterScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToSync()} tintColor={COLORS.primary} />}
     >
-      <HeaderTitle title="Sync Center" subtitle="Keep your POS and marketplace inventory in lockstep." />
+      <HeaderTitle title="Sync Center" subtitle="Keep stock counts up to date in your shop and online." />
 
-      <SectionLabel>Integrations</SectionLabel>
+      <SectionLabel>Connected apps</SectionLabel>
       <Card style={styles.stack}>
         {PROVIDERS.map((p, i) => {
           const status = statuses[p.key];
@@ -222,7 +222,7 @@ export default function SyncCenterScreen() {
             <View key={run.id} style={[styles.histRow, i < visibleRuns.length - 1 && styles.intRowDivider]}>
               <IconCircle name="sync" tone="muted" size={34} />
               <View style={styles.intText}>
-                <Text style={styles.intName}>{run.provider.charAt(0).toUpperCase() + run.provider.slice(1)} Sync</Text>
+                <Text style={styles.intName}>{providerName(run.provider)} Sync</Text>
                 <Text style={styles.intMeta}>{run.items_imported} imported · {run.items_updated} updated · {timeAgo(run.started_at)}</Text>
               </View>
               <Pill
@@ -286,7 +286,7 @@ export default function SyncCenterScreen() {
               <View key={issue.id} style={[styles.histRow, i < issues.length - 1 && styles.intRowDivider]}>
                 <IconCircle name="alert-circle-outline" tone="muted" size={34} color={COLORS.warning} />
                 <View style={styles.intText}>
-                  <Text style={styles.intName}>{issue.provider.charAt(0).toUpperCase() + issue.provider.slice(1)} · {issue.issue_type.replace(/_/g, " ")}</Text>
+                  <Text style={styles.intName}>{providerName(issue.provider)} · {issue.issue_type.replace(/_/g, " ")}</Text>
                   <Text style={styles.intMeta}>{issue.external_id || "No external id"} · {timeAgo(issue.detected_at)}</Text>
                 </View>
                 {issue.status === "open" ? (

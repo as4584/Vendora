@@ -4,11 +4,12 @@
  * lost silently.
  */
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNetwork } from "../context/network";
-import { getFailedSyncs, subscribeSync, type FailedSync } from "../services/offline";
+import { dismissFailedSync, getFailedSyncs, retryFailedSync, subscribeSync, type FailedSync } from "../services/offline";
+import { Button } from "../components/Button";
 import { ActionButton, Card } from "../components/ui";
 import { failedSyncLabel, syncSummary, timeAgo } from "../utils/syncStatus";
 import { COLORS, SPACING } from "../theme/tokens";
@@ -28,6 +29,11 @@ export default function SyncIssuesScreen() {
   }, []));
 
   const { label } = syncSummary(net);
+  const remove = (f: FailedSync) => Alert.alert(`Remove this ${failedSyncLabel(f.kind).toLowerCase()}?`,
+    "It was never recorded, and this is the only copy.", [
+      { text: "Keep it", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => void dismissFailedSync(f.id) },
+    ]);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ padding: SPACING.lg, paddingTop: insets.top + SPACING.lg }}>
@@ -48,13 +54,15 @@ export default function SyncIssuesScreen() {
           {failed.slice().reverse().map((f) => (
             <Card key={f.id} style={styles.issue}>
               <Text style={styles.issueTitle}>{failedSyncLabel(f.kind)} · {timeAgo(f.createdAt)}</Text>
-              <Text style={styles.muted}>{f.message}</Text>
+              {f.details?.map((line, i) => <Text key={i} style={styles.detail}>{line}</Text>)}
+              <Text style={styles.why}>{f.message}</Text>
+              <View style={styles.buttons}>
+                {f.entry && <Button label="Try again" size="sm" leadingIcon="refresh" onPress={() => void retryFailedSync(f.id)} />}
+                <Button label="Remove" size="sm" variant="ghost" onPress={() => remove(f)} />
+              </View>
             </Card>
           ))}
-          <Text style={styles.muted}>Re-enter these from the right screen, then clear this list.</Text>
-          <View style={styles.actions}>
-            <ActionButton label="Clear list" tone="secondary" onPress={net.dismissFailed} />
-          </View>
+          <Text style={styles.muted}>Nothing here is lost. Fix what it says, like adding the missing stock, then try again.</Text>
         </>
       )}
       <View style={styles.actions}>
@@ -72,5 +80,8 @@ const styles = StyleSheet.create({
   section: { color: COLORS.text, fontSize: 15, fontWeight: "600", marginTop: SPACING.lg, marginBottom: SPACING.sm },
   issue: { marginBottom: SPACING.sm },
   issueTitle: { color: COLORS.text, fontSize: 14, fontWeight: "600", marginBottom: 2 },
+  detail: { color: COLORS.text, fontSize: 14, lineHeight: 20 },
+  why: { color: COLORS.danger, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  buttons: { flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.sm },
   actions: { marginTop: SPACING.md },
 });

@@ -78,6 +78,8 @@ class ItemCreate(BaseModel):
     quantity: int = Field(1, ge=1)
     vendor_name: str | None = Field(None, max_length=255)
     notes: str | None = None
+    # The same id again (a lost reply, a retry) returns the item already made.
+    client_request_id: str | None = Field(None, min_length=8, max_length=64)
 
 
 class ItemUpdate(BaseModel):
@@ -101,12 +103,51 @@ class ItemUpdate(BaseModel):
     # user's change (quantity - expected_quantity) is applied, so sales or
     # syncs that happened meanwhile aren't overwritten.
     expected_quantity: int | None = Field(None, ge=0)
+    # The same for sizes: what the client saw, so only its own changes are applied.
+    expected_variants: list[dict[str, Any]] | None = None
+    # The same id again never applies a stock change twice.
+    client_request_id: str | None = Field(None, min_length=8, max_length=64)
     vendor_name: str | None = Field(None, max_length=255)
     notes: str | None = None
 
 
 class StatusUpdate(BaseModel):
     status: str = Field(..., description="Target status for state transition")
+
+
+class PriceSource(BaseModel):
+    """One place an estimate came from."""
+    name: str
+    price: str
+    url: str | None = None
+    date: str | None = None
+
+
+class EstimateResponse(BaseModel):
+    """What similar items go for. Never the seller's own price."""
+    value: Decimal
+    low: Decimal
+    high: Decimal
+    listing_count: int
+    kind: str
+    checked_at: datetime
+    matched_title: str | None = None
+    matched_image: str | None = None
+    source_name: str | None = None
+    sources: list[PriceSource] | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class EstimateOption(BaseModel):
+    id: str
+    title: str
+    image_url: str | None = None
+    price: str | None = None
+
+
+class EstimateAnswer(BaseModel):
+    option_id: str | None = Field(None, max_length=40)  # None: none of these, or the estimate is wrong
 
 
 class ItemResponse(BaseModel):
@@ -134,14 +175,24 @@ class ItemResponse(BaseModel):
     source: str | None = None
     external_id: str | None = None
     rsq_code: str | None = None
+    track_units: bool = False
+    estimate: EstimateResponse | None = None
+    estimate_options: list[EstimateOption] | None = None
+    estimate_hint: str | None = None
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
 
 
+class ItemRow(ItemResponse):
+    """An item in a list: its photo is the little copy, and the back one is left out."""
+    photo_front_url: str | None = Field(None, validation_alias="photo_thumb")
+    photo_back_url: str | None = Field(None, validation_alias="photo_not_in_lists")
+
+
 class PaginatedItems(BaseModel):
-    items: list[ItemResponse]
+    items: list[ItemRow]
     total: int
     page: int
     per_page: int

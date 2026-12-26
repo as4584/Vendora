@@ -21,12 +21,13 @@ def _item(db, user, days_old, **kw):
 
 
 def test_lists_old_unsold_items_oldest_first(client, db, test_user, auth_headers):
-    _item(db, test_user, 90, name="Old", expected_sell_price=Decimal("30"))
+    _item(db, test_user, 90, name="Old", photo_front_url="https://example.test/front", expected_sell_price=Decimal("30"))
     _item(db, test_user, 61, name="Older than 60")
     _item(db, test_user, 10, name="Fresh")
     _item(db, test_user, 120, name="Sold", status="sold")
     _item(db, test_user, 120, name="Empty", quantity=0)
     body = client.get(URL, headers=auth_headers).json()
+    assert body["items"][0]["photo_front_url"] == "https://example.test/front"
     assert body["count"] == 2
     assert [i["name"] for i in body["items"]] == ["Old", "Older than 60"]
     assert body["items"][0]["days_old"] == 90

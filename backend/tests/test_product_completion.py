@@ -36,10 +36,10 @@ class TestAdvancedAnalytics:
         assert response.status_code == 200
         data = response.json()
         assert data["period_days"] == 7
-        assert Decimal(data["revenue"]) == Decimal("100")
-        assert Decimal(data["net"]) == Decimal("55")  # 95 net - 2 units x $20 cost
+        assert Decimal(data["revenue"]) == Decimal("80")  # the refund comes off, like on Home
+        assert Decimal(data["net"]) == Decimal("35")  # sale 95 - 2 x $20 cost, then the 20 refund
         assert data["categories"][0]["category"] == "Shoes"
-        assert data["categories"][0]["units_sold"] == 2
+        assert data["categories"][0]["units_sold"] == 1
         assert len(data["daily"]) == 7
 
     def test_empty_pro_metrics(self, client, auth_headers, db, test_user):

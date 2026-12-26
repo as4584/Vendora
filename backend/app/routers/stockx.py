@@ -17,6 +17,7 @@ from app.models.inventory import InventoryExternalLink, InventoryItem
 from app.models.provider_outbox import ProviderOutbox
 from app.models.stockx import StockxListing
 from app.models.user import User
+from app.services import estimates
 from app.services.oauth_return import finish_response, return_target_for
 from app.services.outbox import process_outbox as shared_process_outbox
 from app.services.stockx import (
@@ -221,6 +222,7 @@ async def stockx_callback(
         # Send the seller back to the app with a clear failure, not a raw JSON page.
         return finish_response("stockx", "error", state, app_url=APP_REDIRECT.format(status="error"))
     stockx_service.upsert_token(db, user_id=user_id, payload=payload)
+    estimates.recheck(db, user_id)
     return finish_response("stockx", "connected", state, app_url=APP_REDIRECT.format(status="connected"))
 
 

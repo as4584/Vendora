@@ -17,6 +17,9 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/auth";
 import * as api from "../../services/api";
+import { dropAllPhotos } from "../../services/offline/photos";
+import { eraseAccountData } from "../../services/offline/store";
+import { captureSession } from "../../services/session";
 import { isAppleStorefront } from "../../services/purchases";
 import { StockxSettingsCard } from "../../components/Stockx";
 import { GoogleSheetsSettingsCard } from "../../components/GoogleSheets";
@@ -232,7 +235,7 @@ export default function SettingsScreen() {
 
   const handleSaveProviderConnection = async () => {
     if (!connectionProvider || !accessToken.trim()) {
-      Alert.alert("Missing token", "Enter the provider access token.");
+      Alert.alert("Missing token", "Enter the access token from Square or Clover.");
       return;
     }
     if (connectionProvider === "clover" && !merchantId.trim()) {
@@ -259,7 +262,7 @@ export default function SettingsScreen() {
       await fetchAll();
       Alert.alert("Connected", `${providerName} is connected. You can sync inventory now.`);
     } catch (err) {
-      Alert.alert("Connection failed", errorMessage(err, "Could not save the provider connection."));
+      Alert.alert("Connection failed", errorMessage(err, "Could not connect this account."));
     } finally {
       setConnectionSaving(false);
     }
@@ -276,9 +279,11 @@ export default function SettingsScreen() {
     }
     setDeleteSaving(true);
     try {
+      const owner = captureSession().ownerId;
       await api.deleteAccount(deletePassword);
       setDeleteModalOpen(false);
       await signOut();
+      if (owner) await Promise.all([eraseAccountData(owner), dropAllPhotos(owner)]);
     } catch (err) {
       Alert.alert("Account deletion failed", errorMessage(err, "Could not delete your account."));
     } finally {
@@ -401,11 +406,11 @@ export default function SettingsScreen() {
               Connect {connectionProvider === "square" ? "Square" : "Clover"}
             </SectionLabel>
             <Text style={styles.helperText}>
-              Credentials are sent directly to Resqlo and stored encrypted on the server.
+              Resqlo encrypts your sign-in details before saving them.
             </Text>
             <Text style={styles.inputLabel}>Access token</Text>
             <TextInput
-              accessibilityLabel="Provider access token"
+              accessibilityLabel="Access token"
               style={styles.connectionInput}
               value={accessToken}
               onChangeText={setAccessToken}

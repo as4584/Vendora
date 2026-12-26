@@ -36,16 +36,22 @@ class TestPublicSellerPage:
 
         # Add some items
         client.post("/api/v1/inventory", json={
-            "name": "Air Max 90",
+            "name": "Cloudbud Cap",
+            "photo_front_url": "https://example.test/cap",
+            "photo_back_url": "https://example.test/private",
             "expected_sell_price": "120.00",
         }, headers=auth_headers)
         client.post("/api/v1/inventory", json={
-            "name": "Dunk Low Panda",
+            "name": "Moonpetal Hat",
             "expected_sell_price": "150.00",
         }, headers=auth_headers)
 
         resp = client.get(f"/api/v1/sellers/{test_user.id}")
-        assert len(resp.json()["listings"]) == 2
+        listings = resp.json()["listings"]
+        assert len(listings) == 2
+        cap = next(row for row in listings if row["name"] == "Cloudbud Cap")
+        assert cap["photo_front_url"] == "https://example.test/cap"
+        assert "photo_back_url" not in cap
 
     def test_no_auth_required(self, client, db, test_user):
         """Seller page is public — no auth header needed."""

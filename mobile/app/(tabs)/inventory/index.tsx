@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -157,6 +157,9 @@ export default function InventoryListScreen() {
       fetchItems({ refresh: true });
     }, [fetchItems])
   );
+
+  // Leaving the screen cancels a search that was about to start.
+  useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current); }, []);
 
   const onSearchChange = (text: string) => {
     if (!isCurrentSession(session)) return;
@@ -345,7 +348,7 @@ export default function InventoryListScreen() {
         renderItem={({ item }) => (
           <SwipeRow
             enabled={!selectMode}
-            left={(item.quantity ?? 0) > 0 ? [{ key: "sell", label: "Sell", icon: "cash-outline", color: SWIPE_COLORS.sell, onPress: () => router.push(`/inventory/sale?add=${item.id}`) }] : []}
+            left={(item.quantity ?? 0) > 0 ? [{ key: "sell", label: "Sell", icon: "cash-outline", color: SWIPE_COLORS.sell, onPress: () => router.push({ pathname: "/inventory/sale", params: { add: item.id, at: String(Date.now()) } }) }] : []}
             right={[
               { key: "edit", label: "Edit", icon: "create-outline", color: SWIPE_COLORS.edit, onPress: () => router.push(`/inventory/edit?id=${item.id}`) },
               { key: "delete", label: "Delete", icon: "trash-outline", color: SWIPE_COLORS.delete, onPress: () => deleteWithUndo(item) },
@@ -386,7 +389,7 @@ export default function InventoryListScreen() {
               )}
               <ActionButton label="Import" onPress={() => router.push("/inventory/import")} tone="secondary" compact />
               <ActionButton label="Export" onPress={onExport} tone="secondary" compact />
-              <ActionButton label="Add Stock" onPress={() => router.push("/inventory/add")} compact />
+              <ActionButton label="Add Inventory" onPress={() => router.push({ pathname: "/inventory/scan", params: { new: String(Date.now()) } })} compact />
             </View>
 
             <Card>
@@ -479,7 +482,7 @@ export default function InventoryListScreen() {
               ) : null}
               <Text style={styles.emptyText}>Change the filters or add a new stock item to continue.</Text>
               <View style={styles.emptyCta}>
-                <ActionButton label="Add an item" onPress={() => router.push("/inventory/add")} />
+                <ActionButton label="Scan your first item" onPress={() => router.push({ pathname: "/inventory/scan", params: { new: String(Date.now()) } })} />
               </View>
               {!searchQuery && !statusFilter && !sourceFilter ? <GoogleSheetsPrompt onPress={() => router.push("/settings")} /> : null}
             </View>

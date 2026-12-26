@@ -8,10 +8,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as api from "../services/api";
 import { invoiceBalance, invoicePaid } from "../utils/invoices";
 import { Button, triggerHaptic } from "./Button";
+import { useAttempt } from "./useAttempt";
 import { Icon } from "./ui";
 import { COLORS, MIN_TOUCH, RADII, SPACING, TYPE } from "../theme/tokens";
 import { formatCurrency, formatShortDateTime } from "../utils/inventory";
 import { errorMessage } from "../services/errors";
+import { parseMoney } from "../utils/money";
 
 export const PAYMENT_METHODS: { value: api.InvoicePaymentMethod; label: string }[] = [
   { value: "cash", label: "Cash" },
@@ -45,9 +47,7 @@ export function invoiceStatusTone(invoice: api.InvoiceData): "success" | "info" 
 
 /** Parse "12.5" / "$12.50" into cents, or null when not a positive amount. */
 export function parseAmountCents(raw: string): number | null {
-  const cleaned = raw.replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const cents = Math.round(Number(cleaned) * 100);
+  const cents = Math.round((parseMoney(raw) ?? 0) * 100);
   return cents > 0 ? cents : null;
 }
 
@@ -69,6 +69,7 @@ export function InvoicePayments({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const attempt = useAttempt();
 
   const canPay = !invoice._pending && PAYABLE.has(invoice.status) && balance > 0;
 
@@ -93,10 +94,10 @@ export function InvoicePayments({
     setSaving(true);
     setError(null);
     try {
+      const payment = { amount: (cents / 100).toFixed(2), method, note: note.trim() || undefined };
+      // The same key until it is answered: a lost reply must not record it twice.
       const updated = await api.recordInvoicePayment(invoice.id, {
-        amount: (cents / 100).toFixed(2),
-        method,
-        note: note.trim() || undefined,
+        ...payment, client_request_id: attempt({ invoice: invoice.id, paid, ...payment }),
       });
       triggerHaptic(updated.status === "paid" ? "success" : "light");
       setOpen(false);

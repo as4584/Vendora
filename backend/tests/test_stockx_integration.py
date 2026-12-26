@@ -17,7 +17,7 @@ from app.models.provider_outbox import ProviderOutbox
 from app.models.stockx import StockxListing, StockxMarketCache, StockxToken
 from app.models.transaction import Transaction
 from app.security.token_encryption import decrypt_token, encrypt_token
-from app.services import stockx as sx
+from app.services import estimates, stockx as sx
 from app.services.inventory import deduct_stock
 from app.services.stockx import stockx_service
 
@@ -89,6 +89,7 @@ def configured(monkeypatch):
 def fake(monkeypatch, configured):
     fake = FakeStockX()
     monkeypatch.setattr(stockx_service, "transport", httpx.MockTransport(fake.handler))
+    monkeypatch.setattr(stockx_service, "gap", 0)
     sleeps: list[float] = []
 
     async def no_sleep(seconds):
@@ -96,6 +97,18 @@ def fake(monkeypatch, configured):
 
     monkeypatch.setattr(stockx_service, "sleep", no_sleep)
     fake.sleeps = sleeps
+    return fake
+
+
+@pytest.fixture()
+def estimate_api(db, fake, monkeypatch):
+    def handler(request):
+        assert not db.in_transaction()
+        return fake.handler(request)
+
+    monkeypatch.setattr(stockx_service, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(stockx_service, "_limited_until", 0)
+    fake.on("POST", "/oauth/token", (200, {"access_token": "access-2", "refresh_token": "refresh-2"}))
     return fake
 
 
@@ -287,6 +300,33 @@ class TestRequest:
         await stockx_service.search(db, test_user.id, "x")
         assert decrypt_token(token.refresh_token) == "refresh-2"
         assert fake.count("GET", "/catalog/search") == 2
+
+    async def test_sweep_refreshes_once_on_401_without_transaction(self, db, test_user, token, estimate_api):
+        user_id = test_user.id
+        db.commit()
+        db.info["estimate_sweep"] = True
+        products = [{"productId": "moontrail", "title": "Moontrail Runner"}]
+        estimate_api.on("GET", "/catalog/search", (401, {}), (200, {"products": products}))
+        assert await stockx_service.search(db, user_id, "Moontrail Runner") == products
+        assert estimate_api.count("POST", "/oauth/token") == 1
+        assert estimate_api.count("GET", "/catalog/search") == 2
+        assert estimate_api.calls[-1].headers["authorization"] == "Bearer access-2"
+        assert decrypt_token(stockx_service.require_token(db, user_id).refresh_token) == "refresh-2"
+
+    async def test_seller_answer_refreshes_on_401_without_transaction(self, db, test_user, token, estimate_api):
+        item = _item(db, test_user, name="Moontrail Runner", sku="MT123")
+        ref = "stockx:moontrail:ten"
+        option = {"id": "runner", "title": item.name, "ref": ref}
+        estimates._save(db, item.id, estimates.fingerprint(item), "store",
+                        estimates._columns(estimates.Found("ask"), [option]), None)
+        path = "/catalog/products/moontrail/variants/ten/market-data"
+        estimate_api.on("GET", path, (401, {}), (200, {"highestBidAmount": "100", "lowestAskAmount": "120"}))
+        assert await estimates.answer(db, item, option["id"])
+        assert estimate_api.count("POST", "/oauth/token") == 1
+        assert estimate_api.count("GET", path) == 2
+        saved = db.get(estimates.ItemEstimate, item.id)
+        assert (saved.chosen_ref, saved.value) == (ref, 110)
+        assert not db.info.get("estimate_sweep")
 
     async def test_refresh_failure_asks_to_reconnect(self, db, test_user, token, fake):
         token.expires_at = datetime.now(timezone.utc)
@@ -681,3 +721,16 @@ def test_item_summary(client, auth_headers, db, test_user):
     body = client.get(f"/api/v1/integrations/stockx/items/{item.id}", headers=auth_headers).json()
     assert body["links"] == [{"product_id": PRODUCT, "variant_id": V10, "size": "10"}]
     assert body["listings"][0]["amount"] == "250.00"
+
+
+async def test_sweep_retries_without_transaction(db, test_user, token, fake, monkeypatch):
+    db.info["estimate_sweep"] = True
+    fake.on("GET", "/catalog/search", (429, {}), (429, {}), (429, {}), (200, {"products": []}))
+    waits = []
+
+    async def pause(delay):
+        waits.append(db.in_transaction())
+
+    monkeypatch.setattr(stockx_service, "sleep", pause)
+    await stockx_service.search(db, test_user.id, "Moontrail Runner")
+    assert waits == [False] * 3

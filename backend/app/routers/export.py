@@ -4,13 +4,15 @@ Endpoints:
     GET /api/v1/export/inventory  — Download inventory CSV
     GET /api/v1/export/transactions — Download transactions CSV
 """
+from datetime import datetime, tzinfo
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
-import io
 
 from app.database import get_db
 from app.dependencies.auth import get_current_user
+from app.dependencies.timezone import seller_zone
 from app.models.user import User
 from app.services.feature_flags import is_feature_enabled
 from app.services.csv_export import (
@@ -55,8 +57,8 @@ def export_inventory(
 
     if format == "xlsx":
         xlsx_bytes = export_inventory_xlsx(db, current_user.id)
-        return StreamingResponse(
-            io.BytesIO(xlsx_bytes),
+        return Response(
+            xlsx_bytes,
             media_type=_XLSX_MEDIA,
             headers={"Content-Disposition": "attachment; filename=resqlo_inventory.xlsx"},
         )
@@ -68,17 +70,15 @@ def export_inventory(
         csv_content = export_inventory_csv(db, current_user.id)
         filename = "resqlo_inventory.csv"
 
-    return StreamingResponse(
-        io.BytesIO(csv_content.encode("utf-8-sig")),
+    return Response(
+        csv_content.encode("utf-8-sig"),
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 
-def _tax_year(year: int | None) -> int:
-    from datetime import datetime, timezone
-
-    this_year = datetime.now(timezone.utc).year
+def _tax_year(year: int | None, zone: tzinfo) -> int:
+    this_year = datetime.now(zone).year
     year = year or this_year
     if not 2000 <= year <= this_year:
         raise HTTPException(status_code=400, detail="Pick a year up to this one.")
@@ -88,6 +88,7 @@ def _tax_year(year: int | None) -> int:
 @router.get("/tax-summary")
 def tax_summary(
     year: int | None = Query(None),
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -107,12 +108,13 @@ def tax_summary(
             return [exact(v) for v in value]
         return value
 
-    return exact(build_tax_summary(db, current_user.id, _tax_year(year)))
+    return exact(build_tax_summary(db, current_user.id, _tax_year(year, zone), zone))
 
 
 @router.get("/tax-pack")
 def tax_pack_csv(
     year: int | None = Query(None),
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -120,9 +122,9 @@ def tax_pack_csv(
     from app.services.tax_pack import build_tax_csv
 
     _require_pro(current_user)
-    year = _tax_year(year)
-    return StreamingResponse(
-        io.BytesIO(build_tax_csv(db, current_user.id, year).encode("utf-8-sig")),
+    year = _tax_year(year, zone)
+    return Response(
+        build_tax_csv(db, current_user.id, year, zone).encode("utf-8-sig"),
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename=resqlo_tax_pack_{year}.csv"},
     )
@@ -138,8 +140,8 @@ def export_transactions(
 
     csv_content = export_transactions_csv(db, current_user.id)
 
-    return StreamingResponse(
-        io.BytesIO(csv_content.encode("utf-8-sig")),
+    return Response(
+        csv_content.encode("utf-8-sig"),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=resqlo_transactions.csv"},
     )

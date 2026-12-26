@@ -11,7 +11,7 @@ import asyncio
 import logging
 import threading
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -86,10 +86,72 @@ def _aging_alerts_once() -> None:
         db.close()
 
 
-async def sweep_forever() -> None:  # pragma: no cover - long-running loop
+async def _estimates_once() -> None:
+    from app.database import SessionLocal
+    from app.services.estimates import run_due
+
+    try:
+        # Pin the session lock to one physical connection across work commits.
+        with SessionLocal() as db, db.get_bind().connect() as lock:
+            try:
+                acquired = lock.execute(text("SELECT pg_try_advisory_lock(39039)")).scalar()
+                lock.commit()
+                if acquired:
+                    db.info["estimate_sweep"] = True
+                    await run_due(db)
+            finally:
+                try:
+                    lock.rollback()
+                    lock.execute(text("SELECT pg_advisory_unlock(39039)"))
+                except BaseException:
+                    lock.invalidate()
+                    raise
+    except Exception:  # noqa: BLE001 - worker must never crash the app
+        logger.exception("estimates sweep failed")
+
+
+async def _on_own_thread(work) -> None:
+    """Run work() on its own loop: matching and database reads must not hold up requests.
+
+    Cancelling this cancels the work too, and waits until it has let go of its lock.
+    """
+    inner: dict = {}
+
+    async def main() -> None:
+        inner["loop"], inner["task"] = asyncio.get_running_loop(), asyncio.current_task()
+        await work()
+
+    def run() -> None:
+        try:
+            asyncio.run(main())
+        except asyncio.CancelledError:
+            pass
+
+    thread = asyncio.ensure_future(asyncio.to_thread(run))
+    try:
+        await asyncio.shield(thread)
+    except asyncio.CancelledError:
+        if "task" in inner and not thread.done():
+            inner["loop"].call_soon_threadsafe(inner["task"].cancel)
+        await asyncio.gather(thread, return_exceptions=True)
+        raise
+
+
+async def _estimate_loop() -> None:
     while True:
         await asyncio.sleep(SWEEP_SECONDS)
-        await asyncio.to_thread(_pull_sheets_once)
-        await asyncio.to_thread(_auto_sync_once)
-        await asyncio.to_thread(_aging_alerts_once)
-        await asyncio.to_thread(_run_once)
+        await _on_own_thread(_estimates_once)
+
+
+async def sweep_forever() -> None:  # pragma: no cover - long-running loop
+    estimates = asyncio.create_task(_estimate_loop())
+    try:
+        while True:
+            await asyncio.sleep(SWEEP_SECONDS)
+            await asyncio.to_thread(_run_once)
+            await asyncio.to_thread(_pull_sheets_once)
+            await asyncio.to_thread(_auto_sync_once)
+            await asyncio.to_thread(_aging_alerts_once)
+    finally:
+        estimates.cancel()
+        await asyncio.gather(estimates, return_exceptions=True)

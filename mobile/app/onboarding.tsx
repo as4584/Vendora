@@ -1,3 +1,6 @@
+import { wording } from "../config/modes";
+import { ModePicker } from "../components/ModePicker";
+import { useWorkMode } from "../services/workMode";
 /**
  * Required setup for new sellers, in the glass style. Step 1: get inventory
  * in (spreadsheet import, scan/add, or batch scan). Step 2: a payoff panel
@@ -27,6 +30,7 @@ function money(n: number) {
 export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { mode, choose, ready, chosen } = useWorkMode();
   const { user, signOut } = useAuth();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [checking, setChecking] = useState(true);
@@ -37,14 +41,16 @@ export default function OnboardingScreen() {
       let live = true;
       api
         .listItems({ perPage: 100 })
-        .then((page) => {
+        .then(async (page) => {
+          // Big inventories: the first page alone would show too few units.
+          const all = page.total > page.items.length ? await api.getDashboard().catch(() => null) : null;
           if (!live) return;
           if (page.total > 0) {
             const qty = (i: api.InventoryItem) => Number(i.quantity) || 0;
             const units = page.items.reduce((n, i) => n + qty(i), 0);
             const value = page.items.reduce((n, i) => n + (Number(i.expected_sell_price ?? i.buy_price ?? 0) || 0) * qty(i), 0);
             const priced = page.items.filter((i) => i.expected_sell_price != null).length;
-            setSummary({ items: page.total, units, value, inStockPct: page.items.length ? priced / page.items.length : 0 });
+            setSummary({ items: page.total, units: all?.units_in_stock ?? units, value: all ? Number(all.total_inventory_value) || 0 : value, inStockPct: page.items.length ? priced / page.items.length : 0 });
             track("onboarding_step", { step: "inventory_added", items: page.total });
           } else {
             track("onboarding_step", { step: "choose" });
@@ -77,15 +83,24 @@ export default function OnboardingScreen() {
           <Image source={require("../assets/brand/resqlo-logo.png")} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.brandName}>Resqlo</Text>
         </View>
-        <View style={styles.progress} accessible accessibilityLabel={`Step ${step} of 2`}>
+        {(summary || chosen) && <View style={styles.progress} accessible accessibilityLabel={`Step ${step} of 2`}>
           {[1, 2].map((n) => (
             <View key={n} style={[styles.progressDot, n <= step && styles.progressDotOn]} />
           ))}
-        </View>
+        </View>}
       </View>
 
-      {checking ? (
+      {checking || !ready ? (
         <ActivityIndicator color={COLORS.primaryBright} style={styles.checking} />
+      ) : !summary && !chosen ? (
+        <View style={{ gap: SPACING.md }}>
+          <Text accessibilityRole="header" style={styles.heroTitle}>What do you do most?</Text>
+          <ModePicker onChoose={choose} />
+          <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}
+            onPress={() => choose("everyday")}>
+            <Text style={styles.signOutText}>Not sure? Start with Everyday</Text>
+          </TouchableOpacity>
+        </View>
       ) : summary ? (
         <View testID="onboarding-done">
           <LinearGradient colors={GRADIENTS.hero} style={[styles.glass, styles.hero]}>
@@ -94,12 +109,12 @@ export default function OnboardingScreen() {
               Your inventory is in
             </Text>
             <View style={styles.ringRow}>
-              <Ring progress={Math.max(0.08, summary.inStockPct)} label={money(summary.value)} sub="Inventory value" />
+              <Ring progress={Math.max(0.08, summary.inStockPct)} label={summary.value ? money(summary.value) : String(summary.units)} sub={summary.value ? "Inventory value" : "Units counted"} />
             </View>
           </LinearGradient>
 
           <View style={styles.statRow}>
-            <Stat icon="cube-outline" label="Items" value={String(summary.items)} />
+            <Stat icon="cube-outline" label={wording("{Many}", mode.words)} value={String(summary.items)} />
             <Stat icon="layers-outline" label="Units" value={String(summary.units)} />
           </View>
 
@@ -133,14 +148,14 @@ export default function OnboardingScreen() {
           <Choice
             testID="onboarding-scan"
             icon="barcode-outline"
-            title="Scan or add my first item"
-            body="Point the camera at a box label or card, or type it in."
+            title={`Scan or add my first ${mode.words.one}`}
+            body={`Point the camera at a ${mode.words.box} label or card, or type it in.`}
             onPress={() => router.push("/inventory/add")}
           />
           <Choice
             testID="onboarding-batch"
             icon="layers-outline"
-            title="Scan a stack of boxes"
+            title={`Scan a stack of ${mode.words.many}`}
             body="Scan many in a row, set the cost once, save them all."
             onPress={() => router.push("/inventory/batch-scan")}
           />

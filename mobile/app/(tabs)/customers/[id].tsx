@@ -5,7 +5,7 @@ import * as api from "../../../services/api";
 import { Card, HeaderTitle, Pill, SectionLabel } from "../../../components/ui";
 import { Button } from "../../../components/Button";
 import { COLORS, FONT_SCALE, SPACING, TYPE } from "../../../theme/tokens";
-import { formatCompactDate, formatCurrency } from "../../../utils/inventory";
+import { formatCompactDate, formatCurrency, formatShortDateTime } from "../../../utils/inventory";
 import { errorMessage } from "../../../services/errors";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -86,7 +86,7 @@ export default function CustomerDetailScreen() {
         <Card style={styles.stat}>
           <Text style={styles.statLabel}>Last purchase</Text>
           <Text maxFontSizeMultiplier={FONT_SCALE.display} style={styles.statValueSmall}>
-            {customer.last_purchase_at ? formatCompactDate(customer.last_purchase_at) : "None yet"}
+            {customer.last_purchase_at ? formatShortDateTime(customer.last_purchase_at) : "None yet"}
           </Text>
         </Card>
       </View>

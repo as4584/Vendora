@@ -1,0 +1,134 @@
+[
+  {
+    "title": "Accolade Straight Leg Sweatpant - Icy Sage",
+    "handle": "u5012rg-accolade-straight-leg-sweatpant-icy-sage-mens",
+    "vendor": "Alo Yoga",
+    "product_type": "Men:Bottoms:Sweatpants",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Icy Sage"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XXS",
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 50662825361767,
+        "price": "138.00",
+        "compare_at_price": null,
+        "title": "Icy Sage / XXS",
+        "option1": "Icy Sage",
+        "option2": "XXS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_05137_b1_s1_a1_dWT26_m289.jpg?v=1796793198"
+      }
+    ]
+  },
+  {
+    "title": "Accolade Straight Leg Sweatpant - Icy Sage",
+    "handle": "u5012rg-accolade-straight-leg-sweatpant-icy-sage",
+    "vendor": "Alo Yoga",
+    "product_type": "Women:Bottoms:Sweatpants",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Icy Sage"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XXS",
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 50662611845479,
+        "price": "138.00",
+        "compare_at_price": null,
+        "title": "Icy Sage / XXS",
+        "option1": "Icy Sage",
+        "option2": "XXS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_05137_b2_s1_a1_dWT26_m262.jpg?v=1797481461"
+      }
+    ]
+  },
+  {
+    "title": "Accolade Crew Neck Pullover - Icy Sage",
+    "handle": "u3031rg-accolade-crew-neck-pullover-icy-sage-mens",
+    "vendor": "Alo Yoga",
+    "product_type": "Men:Outerwear:Coverups:Pullovers",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Icy Sage"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XXS",
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 42376252096692,
+        "price": "138.00",
+        "compare_at_price": null,
+        "title": "Icy Sage / XXS",
+        "option1": "Icy Sage",
+        "option2": "XXS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/2185/2813/files/U3031RG_05137_b1_s1_a6_dWT26_m243.jpg?v=1796793125"
+      }
+    ]
+  }
+]

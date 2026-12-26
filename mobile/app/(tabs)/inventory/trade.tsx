@@ -1,3 +1,5 @@
+import { wording } from "../../../config/modes";
+import { useWorkMode } from "../../../services/workMode";
 /**
  * Trade — "my 4s for your 11s plus $20" in one screen.
  *
@@ -10,6 +12,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useRouter } from "expo-router";
 import * as api from "../../../services/api";
 import { Card, SectionLabel } from "../../../components/ui";
+import { ItemThumb } from "../../../components/ItemThumb";
 import { Button, IconButton, triggerHaptic } from "../../../components/Button";
 import { COLORS, RADII, SPACING, TYPE } from "../../../theme/tokens";
 import { centsToString, toCents } from "../../../utils/checkout";
@@ -29,6 +32,7 @@ const key = () => `row-${++nextKey}`;
 const blankGet = (): GetRow => ({ key: key(), name: "", size: "", value: "" });
 
 export default function TradeScreen() {
+  const { words } = useWorkMode().mode;
   const router = useRouter();
   const [give, setGive] = useState<GiveRow[]>([]);
   const [get, setGet] = useState<GetRow[]>([blankGet()]);
@@ -86,7 +90,7 @@ export default function TradeScreen() {
 
   async function save() {
     if (summary.error) {
-      setError(summary.error);
+      setError(wording(summary.error, words));
       return;
     }
     setSaving(true);
@@ -126,23 +130,25 @@ export default function TradeScreen() {
 
         <SectionLabel>You give</SectionLabel>
         <TextInput
-          accessibilityLabel="Search your inventory for a pair to give"
+          accessibilityLabel={`Search your inventory for ${words.one === "item" ? "an" : "a"} ${words.one} to give`}
           style={styles.input}
-          placeholder="Search your pairs"
+          placeholder={`Search your ${words.many}`}
           placeholderTextColor={COLORS.textSoft}
           value={query}
           onChangeText={setQuery}
         />
         {results.map((item) => (
           <Pressable key={item.id} style={styles.result} onPress={() => addGive(item)} accessibilityRole="button" accessibilityLabel={`Give ${item.name}`}>
-            <Text style={styles.resultName} numberOfLines={1}>{item.name}{item.size ? ` · ${item.size}` : ""}</Text>
+            <ItemThumb item={item} />
+            <Text style={styles.resultName} numberOfLines={2}>{item.name}{item.size ? ` · ${item.size}` : ""}</Text>
             <Text style={styles.meta}>{item.expected_sell_price ? `$${item.expected_sell_price}` : ""}</Text>
           </Pressable>
         ))}
         {give.map((row) => (
           <Card key={row.key} style={styles.row}>
+            <ItemThumb item={row.item} size={36} />
             <View style={styles.flex}>
-              <Text style={styles.resultName} numberOfLines={1}>{row.item.name}{row.item.size ? ` · ${row.item.size}` : ""}</Text>
+              <Text style={styles.resultName} numberOfLines={2}>{row.item.name}{row.item.size ? ` · ${row.item.size}` : ""}</Text>
               <Text style={styles.meta}>{row.item.buy_price ? `Cost $${row.item.buy_price}` : "Cost unknown"}</Text>
             </View>
             <TextInput
@@ -163,7 +169,7 @@ export default function TradeScreen() {
           <Card key={row.key} style={styles.row}>
             <View style={[styles.flex, { gap: SPACING.xs }]}>
               <TextInput
-                accessibilityLabel={`Name of pair ${index + 1} you get`}
+                accessibilityLabel={`Name of ${words.one} ${index + 1} you get`}
                 style={styles.input}
                 placeholder="e.g. Jordan 11 Concord"
                 placeholderTextColor={COLORS.textSoft}
@@ -172,7 +178,7 @@ export default function TradeScreen() {
               />
               <View style={styles.inline}>
                 <TextInput
-                  accessibilityLabel={`Size of pair ${index + 1} you get`}
+                  accessibilityLabel={`Size of ${words.one} ${index + 1} you get`}
                   style={[styles.input, styles.flex]}
                   placeholder="Size"
                   placeholderTextColor={COLORS.textSoft}
@@ -180,7 +186,7 @@ export default function TradeScreen() {
                   onChangeText={(size) => editGet(row.key, { size })}
                 />
                 <TextInput
-                  accessibilityLabel={`Trade value of pair ${index + 1} you get`}
+                  accessibilityLabel={`Trade value of ${words.one} ${index + 1} you get`}
                   style={[styles.input, styles.money]}
                   keyboardType="decimal-pad"
                   placeholder="Value"
@@ -194,11 +200,11 @@ export default function TradeScreen() {
               )}
             </View>
             {get.length > 1 && (
-              <IconButton icon="close" label={`Remove pair ${index + 1} you get`} onPress={() => setGet((rows) => rows.filter((r) => r.key !== row.key))} />
+              <IconButton icon="close" label={`Remove ${words.one} ${index + 1} you get`} onPress={() => setGet((rows) => rows.filter((r) => r.key !== row.key))} />
             )}
           </Card>
         ))}
-        <Button label="Add another pair" variant="secondary" leadingIcon="add" onPress={() => setGet((rows) => [...rows, blankGet()])} />
+        <Button label={`Add another ${words.one}`} variant="secondary" leadingIcon="add" onPress={() => setGet((rows) => [...rows, blankGet()])} />
 
         <SectionLabel>Cash</SectionLabel>
         <View style={styles.inline}>
@@ -248,10 +254,10 @@ export default function TradeScreen() {
           <Text style={styles.meta}>You give {money(summary.outCents)} · You get {money(summary.inCents)}</Text>
           {summary.profitCents !== null && give.length > 0 && (
             <Text style={[styles.profit, { color: summary.profitCents >= 0 ? COLORS.success : COLORS.danger }]}>
-              {summary.profitCents >= 0 ? "Profit" : "Loss"} on pairs you give: {money(summary.profitCents)}
+              {summary.profitCents >= 0 ? "Profit" : "Loss"} on {words.many} you give: {money(summary.profitCents)}
             </Text>
           )}
-          {filledGet.length > 0 && <Text style={styles.meta}>New pairs cost you {money(summary.basisCents)} in total</Text>}
+          {filledGet.length > 0 && <Text style={styles.meta}>New {words.many} cost you {money(summary.basisCents)} in total</Text>}
         </Card>
 
         {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
@@ -272,7 +278,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   inline: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   result: {
-    minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    minHeight: 48, gap: SPACING.sm, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     paddingHorizontal: SPACING.sm, borderRadius: RADII.md, backgroundColor: COLORS.cardAlt,
   },
   resultName: { ...TYPE.body, color: COLORS.text, fontWeight: "600", flexShrink: 1 },

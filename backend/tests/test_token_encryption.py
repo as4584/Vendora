@@ -145,6 +145,7 @@ class TestSquareEncryption:
 
         with (
             patch.object(square_service, "_fetch_catalog", new=capture_catalog),
+            patch.object(square_service, "_fetch_payments", new=AsyncMock(return_value=[])),
             patch.object(
                 square_service,
                 "_fetch_inventory_counts",
@@ -307,6 +308,7 @@ class TestBackwardCompatibility:
 
         with (
             patch.object(square_service, "_fetch_catalog", new=capture_catalog),
+            patch.object(square_service, "_fetch_payments", new=AsyncMock(return_value=[])),
             patch.object(
                 square_service,
                 "_fetch_inventory_counts",

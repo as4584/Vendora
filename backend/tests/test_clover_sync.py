@@ -145,7 +145,7 @@ class TestCloverUpsertItem:
         assert ledger.delta_quantity == 10
         assert ledger.quantity_after == 10
         assert ledger.source_type == "clover"
-        assert ledger.idempotency_key == "clover:import:CLV_NEW"
+        assert ledger.idempotency_key == f"clover:import:{item.id}"
 
     def test_missing_id_records_issue_and_returns_none(self, db, test_user):
         run = _make_run(db, test_user.id)

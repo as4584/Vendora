@@ -1,3 +1,4 @@
+import { useWorkMode } from "../../../services/workMode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLATFORM_FEES, estimateFeeCents } from "../../../utils/platformFees";
 import {
@@ -12,13 +13,14 @@ import {
   Modal,
   Pressable,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as api from "../../../services/api";
 import { CustomerPicker } from "../../../components/CustomerPicker";
 import { isOnline } from "../../../services/offline";
 import { useConMode } from "../../../services/conMode";
 import { itemIdFromScan } from "../../../utils/labels";
+import { lookupScan } from "../../../services/scanInventory";
 import { Card, Icon, Pill, SectionLabel } from "../../../components/ui";
 import { Button, IconButton, triggerHaptic } from "../../../components/Button";
 import { ScannerOverlay } from "../../../components/ScannerOverlay";
@@ -36,8 +38,6 @@ import {
   haggle,
   HAGGLE_STEPS,
   paymentLabel,
-  sameBarcode,
-  sameSku,
   sizeOptions,
   toCents,
   type DiscountMode,
@@ -57,7 +57,8 @@ const PART_METHODS = [...PRIMARY_METHODS, ...OTHER_METHODS];
 const CATALOG_PAGE_SIZE = 12;
 
 // price: the agreed per-unit price as typed (defaults to the list price, editable to haggle).
-type CartLine = { item: api.InventoryItem; qty: number; price: string; size?: string };
+// units: numbers scanned off single stickers in this line.
+type CartLine = { item: api.InventoryItem; qty: number; price: string; size?: string; units?: string[] };
 type PaymentRow = { key: string; method: string; amount: string };
 
 const listPrice = (item: api.InventoryItem) => centsToString(toCents(item.expected_sell_price || "0"));
@@ -75,6 +76,9 @@ const lineMax = (line: CartLine, cart: Record<string, CartLine>, key: string) =>
 };
 const unselectedSizes = (item: api.InventoryItem, cart: Record<string, CartLine>) =>
   sizeOptions(item).filter((s) => s.quantity > 0 && !cart[cartKey(item.id, s.size)]);
+const sameSize = (a: string, b?: string | null) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The server takes no more in one sale. */
+const MAX_LINES = 100;
 let rowSeq = 0;
 const newRow = (method: string, amount = ""): PaymentRow => ({ key: `p${++rowSeq}`, method, amount });
 const newCheckoutId = () => `checkout_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
@@ -82,7 +86,7 @@ const newCheckoutId = () => `checkout_${Date.now().toString(36)}_${Math.random()
 export default function QuickSaleScreen() {
   const session = captureSession();
   const router = useRouter();
-  const params = useLocalSearchParams<{ add?: string }>();
+  const params = useLocalSearchParams<{ add?: string; size?: string; unit?: string; at?: string }>();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<api.InventoryItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
@@ -120,11 +124,20 @@ export default function QuickSaleScreen() {
   const submissionInFlight = useRef(false);
   const checkoutAttempt = useRef<{ fingerprint: string; id: string } | null>(null);
 
-  const addToCart = useCallback((item: api.InventoryItem) => {
+  const addToCart = useCallback((item: api.InventoryItem, exact?: string, unit?: string) => {
     setCart((prev) => {
       const variants = sizeOptions(item);
       const sizes = variants.filter((s) => s.quantity > 0);
       if (variants.length && !sizes.length) return prev;
+      if (exact || unit) {
+        // The label names the size or the very one: that, or nothing.
+        const key = cartKey(item.id, exact);
+        const old = prev[key];
+        if (unit && old?.units?.includes(unit)) return prev;
+        const units = unit ? [...(old?.units ?? []), unit] : old?.units;
+        const line = old ? { ...old, qty: old.qty + 1, units } : { item, qty: 1, price: listPrice(item), size: exact, units };
+        return line.qty <= lineMax(line, prev, key) ? { ...prev, [key]: line } : prev;
+      }
       const options = unselectedSizes(item, prev);
       if (sizes.length > 1 && (!options.length || prev[item.id])) return prev;
       const size = options.length === 1 ? options[0].size : sizes.length === 1 ? sizes[0].size : undefined;
@@ -163,13 +176,29 @@ export default function QuickSaleScreen() {
   }, []);
 
   const term = query.trim();
-  useEffect(() => {
+  // Every visit, not only the first: this tab stays open while prices change on others.
+  useFocusEffect(useCallback(() => {
     const timer = setTimeout(() => { void loadItems(term); }, term ? 200 : 0);
     return () => {
       clearTimeout(timer);
       catalogRequest.current += 1;
     };
-  }, [loadItems, term]);
+  }, [loadItems, term]));
+
+  const cartNow = useRef(cart);
+  useEffect(() => { cartNow.current = cart; }, [cart]);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const ids = new Set(Object.values(cartNow.current).map((line) => line.item.id));
+    // What waited in the cart: today's price, unless a price was typed for this sale.
+    for (const id of ids) {
+      api.getItem(id).then((item) => {
+        if (active) setCart((prev) => Object.fromEntries(Object.entries(prev).map(([key, line]) => [key, line.item.id !== id ? line
+          : { ...line, item, price: line.price === listPrice(line.item) ? listPrice(item) : line.price }])));
+      }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, []));
 
   useEffect(() => {
     const add = params.add;
@@ -177,14 +206,17 @@ export default function QuickSaleScreen() {
     let active = true;
     // "Sell this" must work even when the item isn't on the first page.
     api.getItem(add).then((item) => {
-      if (active && resolveQty(item) > 0 && (item.status === "in_stock" || item.status === "listed")) addToCart(item);
+      if (active && resolveQty(item) > 0 && (item.status === "in_stock" || item.status === "listed")) {
+        addToCart(item, sizeOptions(item).find((s) => sameSize(s.size, params.size))?.size, params.unit);
+      }
     }).catch(() => {
       if (active) Alert.alert("Item unavailable", "Search your inventory to add an item to this sale.");
     });
     return () => { active = false; };
-  }, [addToCart, params.add]);
+  }, [addToCart, params.add, params.size, params.unit, params.at]);
 
-  useEffect(() => {
+  const shopTax = useRef("");
+  useFocusEffect(useCallback(() => {
     let active = true;
     api
       .getMe()
@@ -192,15 +224,17 @@ export default function QuickSaleScreen() {
         if (!active) return;
         setBusinessName(me.business_name);
         const rate = me.sales_tax_rate ? String(Number(me.sales_tax_rate)) : "";
-        if (rate && Number(rate) > 0) {
+        // Only when the shop's tax changed, so one switched off for this sale stays off.
+        if (rate !== shopTax.current) {
+          shopTax.current = rate;
           setDefaultTax(rate);
           setTaxRate(rate);
-          setTaxOn(true);
+          setTaxOn(Number(rate) > 0);
         }
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, []));
 
   const changeSearch = (value: string) => {
     if (value.trim() !== term) {
@@ -254,7 +288,7 @@ export default function QuickSaleScreen() {
       const line = prev[id];
       if (!line) return prev;
       const qty = Math.max(1, Math.min(lineMax(line, prev, id), line.qty + delta));
-      return { ...prev, [id]: { ...line, qty } };
+      return { ...prev, [id]: { ...line, qty, units: line.units?.slice(0, qty) } };
     });
   };
 
@@ -265,7 +299,7 @@ export default function QuickSaleScreen() {
   const pickSize = (id: string, size: string) => {
     setCart((prev) => {
       if (!prev[id]) return prev;
-      const line = { ...prev[id], size };
+      const line = { ...prev[id], size, units: undefined };
       const key = cartKey(line.item.id, size);
       if (key !== id && prev[key]) return prev;
       const qty = Math.min(line.qty, lineMax(line, prev, id));
@@ -334,43 +368,66 @@ export default function QuickSaleScreen() {
     scanLock.current = true;
     lastScan.current = { code: data, at: now };
     const labelId = itemIdFromScan(data);
-    let hit = labelId
-      ? items.find((item) => item.id === labelId)
-      : items.find((item) => sameBarcode(item.upc, data) || sameSku(item.sku, data));
+    // Only our own label names its item outright. Any other code is looked up in full, because
+    // the items on this screen are one page of the shop and another could own the same code.
+    const labelled = labelId ? items.find((item) => item.id === labelId && !sizeOptions(item).length) : undefined;
+    let hit: api.InventoryItem | undefined = labelled;
+    let size: string | null | undefined;
+    let unit: string | null | undefined;
+    let problem: string | null | undefined;
     let reachable = true;
     if (!hit && labelId) {
       // A printed Resqlo price label: fetch the item it names.
       try {
         const item = await api.getItem(labelId);
         hit = resolveQty(item) > 0 ? item : undefined;
+        if (hit && sizeOptions(hit).length) size = (await lookupScan(data)).size;
       } catch {
         hit = undefined;
       }
     } else if (!hit) {
       try {
         // Store tags, SKU stickers, label QRs and the seller's own rules.
-        hit = (await api.resolveBarcode(data)).item ?? undefined;
+        const found = await api.resolveBarcode(data);
+        hit = found.item ?? undefined;
+        size = found.size;
+        unit = found.unit;
+        problem = found.unit_problem;
       } catch {
         reachable = false;
         try {
-          const res = await api.listItems({ upc: data, perPage: 5, availableOnly: true });
-          hit = res.items[0];
+          // No signal: what this phone already knows, then the saved list.
+          const saved = await lookupScan(data).catch(() => null);
+          const known = saved?.item ? await api.getItem(saved.item.id).catch(() => undefined) : undefined;
+          if (known) {
+            hit = known;
+            size = saved?.size;
+            unit = saved?.unit?.code;
+          } else hit = (await api.listItems({ upc: data, perPage: 5, availableOnly: true })).items[0];
         } catch {
           hit = undefined;
         }
       }
     }
-    if (hit) {
+    const row = hit && size ? sizeOptions(hit).find((s) => sameSize(s.size, size)) : undefined;
+    const inCart = hit ? cart[cartKey(hit.id, row?.size)]?.qty ?? 0 : 0;
+    if (hit && unit && cart[cartKey(hit.id, row?.size)]?.units?.includes(unit)) problem = `${unit} is already in the cart`;
+    if (hit && problem) {
+      triggerHaptic("warning");
+      showScanNote(problem, false);
+    } else if (hit && size && (row?.quantity ?? 0) <= inCart) {
+      triggerHaptic("warning");
+      showScanNote(inCart ? `You only have ${inCart} of size ${size}, already in the cart` : `Size ${size} is sold out: ${hit.name}`, false);
+    } else if (hit) {
       const found = hit;
       triggerHaptic("success");
       playSound("scan");
-      addToCart(found);
-      const inCart = (cart[found.id]?.qty ?? 0) + 1;
-      showScanNote(`Added ${found.name}${inCart > 1 ? ` · ${inCart} in cart` : ""}`, true);
+      addToCart(found, row?.size, unit ?? undefined);
+      showScanNote(`Added ${found.name}${row ? ` · Size ${row.size}` : ""}${inCart ? ` · ${inCart + 1} in cart` : ""}`, true);
     } else if (labelId) {
       // Our own label: the pair is sold out or gone, not an unknown code.
       triggerHaptic("warning");
-      showScanNote(`Not in stock: ${data}. Add it in Add Stock first.`, false);
+      showScanNote(`Not in stock: ${data}. Add it to your inventory first.`, false);
     } else if (reachable) {
       triggerHaptic("warning");
       setUnknownCode(data);
@@ -432,6 +489,10 @@ export default function QuickSaleScreen() {
       );
       return;
     }
+    if (cartLines.length > MAX_LINES) {
+      Alert.alert("Too many lines for one sale", `One sale holds up to ${MAX_LINES} different items. Log these, then start another.`);
+      return;
+    }
     submissionInFlight.current = true;
     setSubmitting(true);
     try {
@@ -443,6 +504,7 @@ export default function QuickSaleScreen() {
           quantity: line.qty,
           unit_price: centsToString(toCents(line.price)),
           ...(line.size ? { size: line.size } : {}),
+          ...(line.units?.length ? { units: line.units } : {}),
         })),
         ...(splitting
           ? {
@@ -502,12 +564,9 @@ export default function QuickSaleScreen() {
 
   const undoSale = async () => {
     if (!isCurrentSession(session)) return;
-    const ids = receipt?.transactionIds ?? [];
+    if (!receipt?.orderId) return;
     try {
-      for (const id of ids) {
-        if (!isCurrentSession(session)) return;
-        await api.refundTransaction(id, "Undone at checkout");
-      }
+      await api.undoSaleOrder(receipt.orderId);
       if (!isCurrentSession(session)) return;
       triggerHaptic("success");
       resetSale();
@@ -518,13 +577,14 @@ export default function QuickSaleScreen() {
     }
   };
 
+  const { mode, chosen } = useWorkMode();
   const [conMode, setConMode] = useConMode();
   const step = cartLines.length === 0 ? "Add items" : `${cartLines.length} item${cartLines.length === 1 ? "" : "s"} in cart`;
 
   return (
     <View style={styles.container}>
       <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable
+        {(mode.id === "reseller" || conMode || !chosen) && <Pressable
           testID="con-mode-toggle"
           style={[styles.conMode, conMode && styles.conModeOn]}
           accessibilityRole="switch"
@@ -540,7 +600,7 @@ export default function QuickSaleScreen() {
               {conMode ? "Instant checkout. Sales sync in the background." : "Turn on at a show for instant checkout on bad wifi."}
             </Text>
           </View>
-        </Pressable>
+        </Pressable>}
         <Card style={{ gap: SPACING.md }}>
           <View style={styles.sectionHead}>
             <SectionLabel>Items</SectionLabel>
@@ -611,7 +671,7 @@ export default function QuickSaleScreen() {
                 <View style={{ gap: SPACING.sm }}>
                   <Text style={styles.helperText}>{term ? "No sellable items match that search." : "Table's empty — add stock to start a sale."}</Text>
                   {!term ? (
-                    <Button testID="sale-empty-add-stock" label="Add stock" variant="secondary" leadingIcon="add" onPress={() => router.push("/inventory/add")} />
+                    <Button testID="sale-empty-add-stock" label="Add inventory" variant="secondary" leadingIcon="add" onPress={() => router.push("/inventory/scan")} />
                   ) : (
                     <Button label="Clear search" variant="secondary" onPress={() => changeSearch("")} />
                   )}
@@ -645,7 +705,7 @@ export default function QuickSaleScreen() {
                     <ItemThumb item={line.item} size={48} />
                     <View style={styles.flex}>
                       <Text style={styles.itemName} numberOfLines={2}>{line.item.name}</Text>
-                      <Text style={styles.itemMeta}>{line.size ? `Size ${line.size} · ` : ""}List {formatCurrency(line.item.expected_sell_price)}</Text>
+                      <Text style={styles.itemMeta}>{line.size ? `Size ${line.size} · ` : ""}{line.units?.length ? `${line.units.join(", ")} · ` : ""}List {formatCurrency(line.item.expected_sell_price)}</Text>
                     </View>
                     <Text style={styles.lineTotal}>{formatCents(toCents(line.price) * line.qty)}</Text>
                     <IconButton icon="close" label={`Remove ${lineLabel} from cart`} onPress={() => removeCartLine(key)} />
@@ -672,7 +732,7 @@ export default function QuickSaleScreen() {
                     <LastSoldHint
                       sale={lastSales[line.item.id]!}
                       active={toCents(line.price) === toCents(lastSales[line.item.id]!.unit_price)}
-                      onUse={() => changePrice(line.item.id, centsToString(toCents(lastSales[line.item.id]!.unit_price)))}
+                      onUse={() => changePrice(key, centsToString(toCents(lastSales[line.item.id]!.unit_price)))}
                     />
                   ) : null}
                   <View style={styles.haggleRow}>

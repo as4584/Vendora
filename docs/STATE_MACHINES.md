@@ -105,3 +105,14 @@ Sent, no answer → Queued (same request id, retried with backoff)
 Rejected by server → Listed under failed syncs, stock unchanged
 
 Recorded movements are never edited; a mistake is undone by a new, opposite movement
+
+
+## Item estimate
+
+Unpriced item → Queued (no specialist knows it) → ok | ask | no_match
+
+ask → ok (seller picks one) or dismissed (none of these)
+
+ok → dismissed ("Not this item?")
+
+Renaming the item, or changing its size, color, condition or codes, starts over. Setting a price ends it.

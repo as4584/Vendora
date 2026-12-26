@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.skip(!process.env.VENDORA_RESET_BROWSER_TEST, 'Requires the local backend on port 18765');
+// playwright.config.ts serves the real page; only the API behind it is faked.
 
 test('browser reset validates input and reports successful submission', async ({ page }) => {
   let submitted: any;

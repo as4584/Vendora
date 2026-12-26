@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -10,9 +10,10 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as api from "../../../services/api";
 import { invoiceLabel, invoiceBalance } from "../../../utils/invoices";
+import { ItemThumb } from "../../../components/ItemThumb";
 import { ActionButton, Card, HeaderTitle, Pill, SectionLabel } from "../../../components/ui";
 import { COLORS, SPACING } from "../../../theme/tokens";
 import { formatCompactDate, formatCurrency, resolveQty, sizeBreakdown } from "../../../utils/inventory";
@@ -71,7 +72,7 @@ export default function InvoicesScreen() {
 
   const compactLineItemLayout = width < 520;
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     Promise.all([
       api.listInvoices({ perPage: 20 }),
       api.listItems({ perPage: 60, availableOnly: true }),
@@ -82,7 +83,7 @@ export default function InvoicesScreen() {
       })
       .catch(() => Alert.alert("Invoices unavailable", "Could not load invoices or inventory."))
       .finally(() => setLoading(false));
-  }, []);
+  }, []));
 
   // Opened from a customer's page: start the invoice for them.
   useEffect(() => {
@@ -281,7 +282,7 @@ export default function InvoicesScreen() {
     <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
       <HeaderTitle
         title="Invoices"
-        subtitle="Create inventory-backed invoices, open them as PDFs, and jump back to the dashboard when you're done."
+        subtitle="Make invoices from items in stock and open them as PDFs."
         right={<ActionButton label="X" onPress={handleClose} tone="ghost" compact />}
       />
 
@@ -348,10 +349,11 @@ export default function InvoicesScreen() {
                 const variants = availableVariants(item);
                 return (
                 <View key={item.id} style={styles.inventoryOption}>
+                    <ItemThumb item={item} />
                     <View style={styles.inventoryTextWrap}>
-                      <Text style={styles.optionTitle}>{item.name}</Text>
+                      <Text numberOfLines={2} style={styles.optionTitle}>{item.name}</Text>
                       <Text style={styles.optionMeta}>
-                        {sizeBreakdown(item)} - Stock {resolveQty(item)} - Ask {formatCurrency(item.expected_sell_price)}
+                        {sizeBreakdown(item) ? `${sizeBreakdown(item)} - ` : ""}Stock {resolveQty(item)} - Ask {formatCurrency(item.expected_sell_price)}
                       </Text>
                       {variants.length > 0 ? (
                         <View style={styles.sizeChoiceRow}>
@@ -675,6 +677,7 @@ const styles = StyleSheet.create({
   optionTitle: { color: COLORS.text, fontSize: 14, fontWeight: "600" },
   optionMeta: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
   inlineAction: {
+    minHeight: 44, justifyContent: "center",
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.info,
@@ -685,6 +688,7 @@ const styles = StyleSheet.create({
   inlineActionText: { color: COLORS.info, fontSize: 12, fontWeight: "600" },
   sizeChoiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   sizeChoice: {
+    minHeight: 44,
     minWidth: 58,
     borderRadius: 12,
     borderWidth: 1,

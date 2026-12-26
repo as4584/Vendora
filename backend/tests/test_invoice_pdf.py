@@ -1,4 +1,5 @@
 """Invoice PDF rendering regressions across optional branding and totals."""
+from pathlib import Path
 import base64
 import os
 from datetime import datetime, timezone
@@ -79,7 +80,7 @@ def test_profile_image_loader_handles_valid_raw_and_invalid_data():
     path = _load_profile_tmp(user)
     assert path and os.path.exists(path)
     try:
-        assert open(path, "rb").read() == b"not-a-real-jpeg"
+        assert Path(path).read_bytes() == b"not-a-real-jpeg"
     finally:
         os.unlink(path)
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, Modal } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ReceiptSheet } from '../components/ReceiptSheet';
 import { downloadAndShareRemote } from '../utils/fileActions';
 import { useReducedMotion } from '../components/useReducedMotion';
@@ -86,7 +86,7 @@ describe('ReceiptSheet', () => {
     fireEvent.press(s.getByTestId('undo-sale'));
     const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
     expect((Alert.alert as jest.Mock).mock.calls.at(-1)[0]).toBe('Undo this sale?');
-    await buttons.find((b: { text: string }) => b.text === 'Undo sale').onPress();
+    await act(async () => { await buttons.find((b: { text: string }) => b.text === 'Undo sale').onPress(); });
     expect(onUndo).toHaveBeenCalled();
 
     for (const r of [

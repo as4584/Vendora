@@ -1,0 +1,125 @@
+[
+  {
+    "title": "Rhinestone Denim Shorts",
+    "handle": "rhinestone-denim-shorts-2",
+    "vendor": "PURPLE BRAND",
+    "product_type": "Denim",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43311554527279,
+        "price": "87.41",
+        "compare_at_price": "250.00",
+        "title": "24",
+        "option1": "24",
+        "option2": null,
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1544/1395/files/D5009-CORW225-1_2847c93b-9205-4d6d-81fa-ba3b7a73400b.jpg?v=1763487652"
+      }
+    ]
+  },
+  {
+    "title": "Rhinestone Denim Shorts",
+    "handle": "rhinestone-denim-shorts-1",
+    "vendor": "PURPLE BRAND",
+    "product_type": "Denim",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43311554166831,
+        "price": "125.00",
+        "compare_at_price": "250.00",
+        "title": "24",
+        "option1": "24",
+        "option2": null,
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1544/1395/files/D5009-CORB225-1_bd5793b2-738e-4b50-83f0-37510d065772.jpg?v=1762183966"
+      }
+    ]
+  },
+  {
+    "title": "Foil Rhinestone Cut Off Shorts",
+    "handle": "foil-rhinestone-cut-off-shorts",
+    "vendor": "PURPLE BRAND",
+    "product_type": "Shorts",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43168109264943,
+        "price": "106.00",
+        "compare_at_price": "265.00",
+        "title": "24",
+        "option1": "24",
+        "option2": null,
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1544/1395/files/D5005-COF5824_9043_2ffc60d4-3c0d-4273-8687-9c11d60f3837.jpg?v=1762183909"
+      }
+    ]
+  }
+]

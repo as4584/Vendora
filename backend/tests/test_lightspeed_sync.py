@@ -212,6 +212,7 @@ class TestLightspeedExistingItemUpdate:
             external_id=external_id,
             external_sku="OLDSKU",
             last_synced_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
+            last_quantity=qty,
         )
         db.add(link)
         db.flush()

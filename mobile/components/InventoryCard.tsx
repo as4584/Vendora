@@ -7,7 +7,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as api from "../services/api";
 import { Card, Icon, Pill } from "./ui";
 import { BRAND, COLORS, FONT_SCALE, SPACING } from "../theme/tokens";
-import { formatCurrency, resolveQty, resolvedPhoto, sizeBreakdown, SOURCE_LABELS, STATUS_LABELS } from "../utils/inventory";
+import { estimateRange, formatCurrency, resolveQty, resolvedPhoto, sizeBreakdown, SOURCE_LABELS, STATUS_LABELS } from "../utils/inventory";
 
 export const STATUS_TONES: Record<string, "success" | "warning" | "danger" | "info" | "neutral" | "primary"> = {
   in_stock: "success",
@@ -98,7 +98,7 @@ export default function InventoryCard({
             {frontPhoto || backPhoto ? (
               <Image source={{ uri: frontPhoto || backPhoto || undefined }} style={styles.thumbImg} resizeMode="cover" />
             ) : (
-              <View accessibilityLabel="No photo" style={[styles.thumbImg, styles.photoFallback]}><Icon name="image-outline" size={22} color={COLORS.textSoft} /></View>
+              <View testID="item-thumb-empty" accessibilityLabel="No photo" style={[styles.thumbImg, styles.photoFallback]}><Icon name="image-outline" size={22} color={COLORS.textSoft} /></View>
             )}
           </View>
 
@@ -111,7 +111,7 @@ export default function InventoryCard({
                   {[item.category, item.sku ? `SKU ${item.sku}` : null].filter(Boolean).join(" • ")}
                 </Text>
               </View>
-              <Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={styles.itemPrice}>{formatCurrency(item.expected_sell_price)}</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE.chrome} style={styles.itemPrice}>{item.expected_sell_price == null && item.estimate ? estimateRange(item.estimate) : formatCurrency(item.expected_sell_price)}</Text>
             </View>
 
             {/* One quiet status line: dot + status, stock count, and only the exceptions. */}
@@ -131,7 +131,7 @@ export default function InventoryCard({
               </View>
             ) : null}
 
-            <Text style={styles.sizeLine}>{sizeBreakdown(item)}</Text>
+            {!!sizeBreakdown(item) && <Text style={styles.sizeLine}>{sizeBreakdown(item)}</Text>}
             <Text style={styles.secondaryLine}>
               Cost {formatCurrency(item.buy_price)} · <Text>{sourceLabel}</Text>{item.vendor_name ? ` · ${item.vendor_name}` : ""}
             </Text>

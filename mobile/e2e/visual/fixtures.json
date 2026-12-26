@@ -1020,7 +1020,7 @@
         "mapped_data": null,
         "match_key": null,
         "match_value": null,
-        "error_message": "Required field 'name' is missing or empty."
+        "error_message": "This item has no name."
       },
       {
         "id": "e3e0019c-c75b-4d33-a552-324f8a5e63f0",

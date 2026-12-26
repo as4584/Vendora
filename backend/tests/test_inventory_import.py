@@ -1,6 +1,9 @@
 """Inventory spreadsheet import tests."""
 import io
 import socket
+import threading
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 import httpx
 import pytest
@@ -9,7 +12,15 @@ from fastapi import HTTPException
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as WorkbookImage
 from PIL import Image
+from app.models.inventory import InventoryImportJob, InventoryItem
+from app.routers import inventory as inventory_router
 from app.services.spreadsheet_import import google_sheet_export_urls
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    # The link tests stub HTTP, so they shouldn't need real DNS either.
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("8.8.8.8", 443))])
 
 
 CSV_CONTENT = """Product Name,Brand,SKU,Category,Cost,List Price,Qty,Image URL,Condition
@@ -268,6 +279,169 @@ def test_import_inventory_csv_file_updates_existing_sku(client, auth_headers):
     jordan = next(item for item in items_resp.json()["items"] if item["sku"] == "J4-MB-10")
     assert jordan["name"] == "Jordan 4 Military Blue"
     assert jordan["quantity"] == 2
+
+
+IMPORTS = "/api/v1/inventory/imports"
+SHEET = "https://docs.google.com/spreadsheets/d/fictional/edit"
+
+
+@pytest.fixture()
+def link_job(client, auth_headers, monkeypatch, tmp_path, db):
+    waiting = []
+    monkeypatch.setattr(inventory_router, "IMPORT_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(inventory_router, "_run_import_job", waiting.append)
+    started = client.post(f"{IMPORTS}/link", headers=auth_headers, json={"url": SHEET})
+    assert started.status_code == 202
+    job_id = started.json()["job_id"]
+    assert started.json() == {"job_id": job_id, "status": "pending"}
+    db.expunge_all()
+
+    def run(handler):
+        real_client = httpx.AsyncClient
+        monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
+        waiting.pop()(db)
+        assert not list(tmp_path.iterdir())
+        return client.get(f"{IMPORTS}/{job_id}", headers=auth_headers).json()
+
+    return job_id, run
+
+
+def test_link_job_checks_host_before_queueing(client, auth_headers, monkeypatch):
+    monkeypatch.setattr(inventory_router, "_run_import_job", lambda work: pytest.fail("queued invalid link"))
+    response = client.post(f"{IMPORTS}/link", headers=auth_headers, json={"url": "http://localhost/items"})
+    assert response.status_code == 400
+
+
+def test_link_job_reads_tabs_and_photos_before_commit(link_job, client, db, auth_headers, monkeypatch, tmp_path):
+    job_id, run = link_job
+    book = Workbook()
+    for tab, product in zip([book.active, book.create_sheet()], ["Moonfern Cape", "Cloudberry Cap"]):
+        tab.append(["Product Name", "Qty", "Photo"])
+        tab.append([product, 2, ""])
+    photo = io.BytesIO()
+    Image.new("RGB", (20, 20)).save(photo, format="PNG")
+    photo.seek(0)
+    book.active.add_image(WorkbookImage(photo), "C2")
+    data = io.BytesIO()
+    book.save(data)
+    observed = []
+    read = inventory_router.xlsx_rows_from_path
+
+    def from_disk(path, on_progress):
+        assert str(tmp_path) in path
+        rows = read(path, on_progress=on_progress)
+        job = db.get(InventoryImportJob, UUID(job_id))
+        observed.append((job.field_mapping["_progress"], job.updated_at > job.created_at))
+        return rows
+
+    def download(request):
+        assert not db.in_transaction()
+        assert request.url.params["format"] == "xlsx"
+        return httpx.Response(200, content=data.getvalue())
+
+    monkeypatch.setattr(inventory_router, "xlsx_rows_from_path", from_disk)
+    assert run(download)["status"] == "previewed"
+    assert observed == [({"done": 1, "total": 1}, True)]
+    assert db.query(InventoryItem).count() == 0
+    rows = client.get(f"{IMPORTS}/{job_id}/preview", headers=auth_headers).json()["rows"]
+    assert [r["mapped_data"]["name"] for r in rows] == ["Moonfern Cape", "Cloudberry Cap"]
+    assert rows[0]["mapped_data"]["photo_front_url"].startswith("data:image/")
+    assert client.post(f"{IMPORTS}/{job_id}/commit", headers=auth_headers).json()["rows_created"] == 2
+
+
+def test_link_csv_fallback_cannot_duplicate_a_workbook_card(link_job, client, auth_headers, db):
+    job_id, run = link_job
+    workbook = _xlsx_bytes([["Name", "S", "M"], ["Birch Tee", 1, 2]])
+    response = client.post(f"{IMPORTS}/preview", headers=auth_headers, files={"file": ("cards.xlsx", workbook)})
+    first = response.json()["job_id"]
+    assert client.post(f"{IMPORTS}/{first}/commit", headers=auth_headers).json()["rows_created"] == 1
+    item = db.query(InventoryItem).one()
+    original = item.external_id
+
+    def download(request):
+        if request.url.params["format"] == "xlsx":
+            raise httpx.ReadTimeout("slow workbook")
+        return httpx.Response(200, content=b"Name,S,M\nBirch Tee,1,2\n")
+
+    assert run(download)["status"] == "previewed"
+    row, = client.get(f"{IMPORTS}/{job_id}/preview", headers=auth_headers).json()["rows"]
+    assert row["action"] == "error" and "tab" in row["error_message"]
+    assert client.post(f"{IMPORTS}/{job_id}/commit", headers=auth_headers).json()["rows_skipped"] == 1
+    assert db.query(InventoryItem).one().external_id == original
+    assert item.quantity == 3
+
+
+def test_link_job_discovers_csv_tab(link_job, db):
+    _, run = link_job
+    calls = []
+
+    def download(request):
+        assert not db.in_transaction()
+        calls.append(str(request.url))
+        if len(calls) == 1:
+            return httpx.Response(403)
+        if len(calls) == 2:
+            return httpx.Response(200, content=b"foo,bar\nx,y\n")
+        if len(calls) == 3:
+            return httpx.Response(200, text="<html>gid=42</html>")
+        return httpx.Response(200, content=b"Product Name,Qty\nTumblemoon Tote,3\n")
+
+    assert run(download)["status"] == "previewed"
+    assert calls[-1].endswith("format=csv&gid=42")
+
+
+@pytest.mark.parametrize("kind, message", [
+    (403, "This sheet is private. In Google Sheets tap Share, choose Anyone with the link, then try again."),
+    (200, "This sheet is private."),
+    (404, "not found"),
+    (413, "too large"),
+    ("timeout", "too long"),
+    ("disk", "space"),
+])
+def test_link_job_reports_errors(link_job, monkeypatch, kind, message):
+    _, run = link_job
+
+    def download(request):
+        if kind == "timeout":
+            raise httpx.ReadTimeout("slow")
+        if kind == "disk":
+            monkeypatch.setattr(inventory_router, "IMPORT_DISK_HEADROOM_BYTES", 10**18)
+            return httpx.Response(200, content=b"Product Name,Qty\nComet Scarf,1\n")
+        return httpx.Response(kind, content=b"<html>Sign in</html>")
+
+    job = run(download)
+    assert job["status"] == "failed" and message in job["error"]
+
+
+def test_link_job_expires_only_after_inactivity(link_job, client, auth_headers, db):
+    job_id, _ = link_job
+    job = db.get(InventoryImportJob, UUID(job_id))
+    job.updated_at = datetime.now(timezone.utc) - timedelta(minutes=14)
+    db.commit()
+    assert client.get(f"{IMPORTS}/{job_id}", headers=auth_headers).json()["status"] == "pending"
+    job.updated_at = datetime.now(timezone.utc) - timedelta(minutes=16)
+    db.commit()
+    result = client.get(f"{IMPORTS}/{job_id}", headers=auth_headers).json()
+    assert result["status"] == "failed" and result["error"] == "That took too long. Please try again."
+
+
+def test_legacy_link_parses_off_event_loop(client, auth_headers, monkeypatch):
+    loop_thread = client.portal.call(threading.get_ident)
+    threads = []
+    real = inventory_router._import_inventory_content
+
+    async def download(client, url, **kwargs):
+        return b"Product Name,Qty\nStarry Mittens,2\n", "text/csv", url
+
+    def parse(**kwargs):
+        threads.append(threading.get_ident())
+        return real(**kwargs)
+
+    monkeypatch.setattr(inventory_router, "_download_public_content", download)
+    monkeypatch.setattr(inventory_router, "_import_inventory_content", parse)
+    result = client.post("/api/v1/inventory/import", headers=auth_headers, json={"url": SHEET})
+    assert result.json()["created"] == 1
+    assert threads and loop_thread not in threads
 
 
 def test_import_inventory_from_read_only_link(client, auth_headers, monkeypatch):

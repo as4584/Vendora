@@ -33,7 +33,8 @@ Response shape (per item):
 
 Quantity notes:
   - Clover returns itemStock.quantity as a float ("10.0").
-  - Only items with itemStock present have tracked stock; others default to 0.
+  - Only items with itemStock present have tracked stock; others start at 0
+    and Clover never changes their stock afterwards.
   - price is always an integer (cents), even for $0.00 items.
 """
 from __future__ import annotations
@@ -50,6 +51,7 @@ from sqlalchemy.orm import Session
 from app.models.clover import CloverCredential
 from app.models.inventory import InventoryExternalLink, InventoryItem, InventoryStockLedger
 from app.security.token_encryption import decrypt_token, encrypt_token
+from app.services.inventory import _lock_fresh, follow_shop_count, read_shop_json
 from app.services.providers.base import ProviderAdapter, SyncResult
 
 logger = logging.getLogger(__name__)
@@ -136,7 +138,7 @@ class CloverService(ProviderAdapter):
 
         async with httpx.AsyncClient(timeout=30) as client:
             while True:
-                resp = await client.get(
+                data = await read_shop_json("Clover", client.get(
                     url,
                     headers=headers,
                     params={
@@ -144,13 +146,7 @@ class CloverService(ProviderAdapter):
                         "limit": _PAGE_SIZE,
                         "offset": offset,
                     },
-                )
-                if resp.status_code >= 400:
-                    logger.error(
-                        "Clover items API error %s: %s", resp.status_code, resp.text[:500]
-                    )
-                    break
-                data = resp.json()
+                ))
                 elements: list[dict] = data.get("elements", [])
                 results.extend(elements)
                 if len(elements) < _PAGE_SIZE:
@@ -171,19 +167,19 @@ class CloverService(ProviderAdapter):
             return None
 
     @staticmethod
-    def _extract_qty(item: dict) -> int:
+    def _extract_qty(item: dict) -> Optional[int]:
         """Extract stock quantity from item.itemStock.quantity.
 
         Clover returns a float string ("10.0") or float.  Items without
-        itemStock have no tracked stock; we default to 0.
+        itemStock have no tracked stock: None.
         """
         item_stock = item.get("itemStock")
         if not item_stock:
-            return 0
+            return None
         try:
-            return int(float(item_stock.get("quantity", 0)))
+            return int(float(item_stock.get("quantity")))
         except (TypeError, ValueError):
-            return 0
+            return None
 
     @staticmethod
     def _extract_category(item: dict) -> Optional[str]:
@@ -212,7 +208,7 @@ class CloverService(ProviderAdapter):
 
         On update:
           - Rewrites name / sku / category / price.
-          - Writes a 'sync' ledger entry only if quantity changed.
+          - Applies what changed in Clover's count since last time ('sync' ledger entry).
 
         Returns (item, created).
         Returns (None, False) for malformed items (no id) or stale links
@@ -249,7 +245,7 @@ class CloverService(ProviderAdapter):
 
         sku: Optional[str] = clover_item.get("sku") or None
         price: Optional[Decimal] = self._safe_price(clover_item.get("price"))
-        qty: int = self._extract_qty(clover_item)
+        qty: Optional[int] = self._extract_qty(clover_item)
         category: Optional[str] = self._extract_category(clover_item)
         now = datetime.now(timezone.utc)
 
@@ -295,7 +291,7 @@ class CloverService(ProviderAdapter):
 
         if item:
             # ── Update existing item ──────────────────────────────────────────
-            old_qty = item.quantity
+            _lock_fresh(db, item)  # always the item before its link
             item.name = name
             if sku:
                 item.sku = sku
@@ -304,27 +300,16 @@ class CloverService(ProviderAdapter):
             item.expected_sell_price = price
             db.add(item)
 
-            if qty != old_qty:
-                item.quantity = qty
-                db.add(
-                    InventoryStockLedger(
-                        inventory_item_id=item.id,
-                        user_id=user_id,
-                        delta_quantity=qty - old_qty,
-                        quantity_after=qty,
-                        event_type="sync",
-                        source_type="clover",
-                        source_id=item_id,
-                    )
-                )
-
             link.external_sku = sku
             link.last_synced_at = now
             db.add(link)
+            follow_shop_count(db, item, link, qty)
 
             return item, False
 
         # ── Create new item + link ────────────────────────────────────────────
+        told = None if qty is None else max(0, qty)  # None: not counted there
+        qty = told or 0
         item = InventoryItem(
             user_id=user_id,
             name=name,
@@ -347,6 +332,7 @@ class CloverService(ProviderAdapter):
                 external_id=item_id,
                 external_sku=sku,
                 last_synced_at=now,
+                last_quantity=told,
             )
         )
 
@@ -361,7 +347,7 @@ class CloverService(ProviderAdapter):
                     event_type="import_adjust",
                     source_type="clover",
                     source_id=item_id,
-                    idempotency_key=f"clover:import:{item_id}",
+                    idempotency_key=f"clover:import:{item.id}",
                 )
             )
 
@@ -393,7 +379,8 @@ class CloverService(ProviderAdapter):
         for clover_item in clover_items:
             item_id = clover_item.get("id", "<unknown>")
             try:
-                item, created = self._upsert_item(db, user_id, clover_item, run)
+                with db.begin_nested():
+                    item, created = self._upsert_item(db, user_id, clover_item, run)
                 if item is None:
                     result.items_skipped += 1
                     result.errors_count += 1
@@ -415,6 +402,7 @@ class CloverService(ProviderAdapter):
                     details={"error": str(exc)[:500]},
                 )
                 result.errors_count += 1
+            db.commit()  # let go of the item, or a checkout would wait for the whole sync
 
         return result
 

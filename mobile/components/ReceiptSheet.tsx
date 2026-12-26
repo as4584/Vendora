@@ -1,8 +1,10 @@
+import { BottomSheet } from "./BottomSheet";
 import { useEffect, useState } from "react";
-import { Alert, Animated, Modal, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as api from "../services/api";
 import { downloadAndShareRemote } from "../utils/fileActions";
 import { Button } from "./Button";
+import { shareText } from "../utils/device";
 import { useReducedMotion } from "./useReducedMotion";
 import { Icon } from "./ui";
 import { COLORS, RADII, SPACING, TYPE } from "../theme/tokens";
@@ -45,12 +47,7 @@ export function ReceiptSheet({
     ]);
   const reducedMotion = useReducedMotion();
   const share = async () => {
-    if (!receipt) return;
-    try {
-      await Share.share({ message: buildReceiptText(receipt), title: "Receipt" });
-    } catch {
-      // Dismissed or unavailable: nothing to do.
-    }
+    if (receipt) await shareText(buildReceiptText(receipt), "Receipt");
   };
   const sharePdf = async () => {
     if (!receipt?.orderId || pdfBusy) return;
@@ -72,9 +69,7 @@ export function ReceiptSheet({
   };
 
   return (
-    <Modal visible={!!receipt} animationType={reducedMotion ? "none" : "slide"} transparent onRequestClose={onDone}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet} accessibilityViewIsModal>
+    <BottomSheet visible={!!receipt} onClose={onDone}>
           {receipt ? (
             <ScrollView contentContainerStyle={styles.content}>
               <View style={styles.hero}>
@@ -142,9 +137,7 @@ export function ReceiptSheet({
               </View>
             </ScrollView>
           ) : null}
-        </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -174,18 +167,6 @@ function TotalRow({ label, value, strong = false }: { label: string; value: stri
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.55)" },
-  sheet: {
-    maxHeight: "92%",
-    backgroundColor: COLORS.bgElevated,
-    borderTopLeftRadius: RADII.lg,
-    borderTopRightRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    width: "100%",
-    maxWidth: 560,
-    alignSelf: "center",
-  },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xl },
   hero: { alignItems: "center", gap: SPACING.xs },
   stamp: { borderWidth: 2, borderColor: COLORS.success, borderRadius: 4, paddingHorizontal: 16, paddingVertical: 4, marginBottom: SPACING.sm },

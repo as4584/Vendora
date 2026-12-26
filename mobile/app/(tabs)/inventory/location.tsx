@@ -1,19 +1,49 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { ItemThumb } from "../../../components/ItemThumb";
 import { Button } from "../../../components/Button";
 import { Card } from "../../../components/ui";
-import { CodeReader, pendingNote, Quantity, stock, useAttempt } from "../../../components/StockControls";
+import { CodeReader, pendingNote, Quantity, stock } from "../../../components/StockControls";
+import { useAttempt } from "../../../components/useAttempt";
 import { deleteLocation, getLocation, lookupScan, recordCount, refreshScanIndex } from "../../../services/scanInventory";
 import type { LocationDetail } from "../../../services/scanTypes";
 import { errorMessage } from "../../../services/errors";
+import { getItem, type InventoryItem } from "../../../services/api";
 
 const REFRESH_WAIT_MS = 4000;
+type Photos = Map<string, Promise<InventoryItem>>;
+
+function StockRow({ id, photos, children }: { id: string; photos: Photos; children: React.ReactNode }) {
+  const [item, setItem] = useState<InventoryItem | null>(null);
+  useEffect(() => {
+    let active = true;
+    let photo = photos.get(id);
+    if (!photo) {
+      if (photos.size >= 24) photos.delete(photos.keys().next().value!);
+      photo = getItem(id);
+      photos.set(id, photo);
+      photo.catch(() => {
+        if (photos.get(id) === photo) photos.delete(id);
+      });
+    }
+    photo.then(value => { if (active) setItem(value); }, () => {});
+    return () => { active = false; };
+  }, [id, photos]);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <ItemThumb item={item ?? {}} />
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
 type Line = { item_id: string; name: string; expected: number; counted: number };
 
 export default function LocationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const [photos] = useState<Photos>(() => new Map());
   const [detail, setDetail] = useState<LocationDetail | null>(null);
   const [lines, setLines] = useState<Line[] | null>(null);
   const [review, setReview] = useState(false);
@@ -119,7 +149,7 @@ export default function LocationScreen() {
               <Text style={stock.text}>{detail.location.units} units</Text>
               <Button label="Count this shelf" loading={saving} onPress={() => void startCount()} />
               {detail.items.map(({ item, quantity }) => (
-                <Card key={item.id}><Text style={stock.text}>{item.name}: {quantity}</Text></Card>
+                <Card key={item.id}><StockRow photos={photos} id={item.id}><Text numberOfLines={2} style={stock.text}>{item.name}: {quantity}</Text></StockRow></Card>
               ))}
               {!detail.location.units && (
                 <>
@@ -135,7 +165,7 @@ export default function LocationScreen() {
               <Text style={stock.title}>Changes</Text>
               {!changes.length && <Text style={stock.text}>Everything matches.</Text>}
               {changes.map(l => (
-                <Text key={l.item_id} style={stock.text}>{l.name}: {l.expected} to {l.counted} ({l.counted > l.expected ? "+" : ""}{l.counted - l.expected})</Text>
+                <StockRow photos={photos} key={l.item_id} id={l.item_id}><Text numberOfLines={2} style={stock.text}>{l.name}: {l.expected} to {l.counted} ({l.counted > l.expected ? "+" : ""}{l.counted - l.expected})</Text></StockRow>
               ))}
               <Button label="Save count" disabled={!lines.length} loading={saving} onPress={() => void save()} />
               <Button label="Edit count" variant="secondary" disabled={saving} onPress={() => setReview(false)} />
@@ -145,8 +175,8 @@ export default function LocationScreen() {
               <CodeReader hint="Scan a product" onCode={scan} />
               {lines.map(line => (
                 <View key={line.item_id} onLayout={e => positions.current.set(line.item_id, e.nativeEvent.layout.y)}>
-                  <Text style={stock.title}>{line.name}</Text>
-                  <Text style={stock.text}>Expected: {line.expected}</Text>
+                  <StockRow photos={photos} id={line.item_id}><Text numberOfLines={2} style={stock.title}>{line.name}</Text>
+                  <Text style={stock.text}>Expected: {line.expected}</Text></StockRow>
                   <Quantity name={line.name} value={line.counted} onChange={counted =>
                     setLines(prev => prev?.map(l => l.item_id === line.item_id ? { ...l, counted } : l) ?? null)} />
                 </View>

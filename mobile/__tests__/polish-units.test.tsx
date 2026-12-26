@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { AppState, DevSettings } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 
 const mockStore: Record<string, string> = {};
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -63,8 +63,11 @@ describe('screen snapshots', () => {
 });
 
 describe('sounds', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('plays from the start, respects the silent switch, reuses players', () => {
-    const { playSound } = require('../services/sounds');
+    let playSound!: typeof import('../services/sounds').playSound;
+    jest.isolateModules(() => { playSound = require('../services/sounds').playSound; }); // no players made yet
     playSound('scan');
     playSound('scan');
     playSound('sale');
@@ -113,7 +116,7 @@ describe('light/dark reload', () => {
 });
 
 describe('visual building blocks', () => {
-  it('renders every skeleton as a busy, labelled placeholder', () => {
+  it('renders every skeleton as a busy, labelled placeholder', async () => {
     const { SkeletonList, SkeletonDashboard, SkeletonDetail, Bone } = require('../components/Skeleton');
     const s = render(
       <>
@@ -123,6 +126,7 @@ describe('visual building blocks', () => {
         <Bone />
       </>,
     );
+    await act(async () => {});
     for (const id of ['l', 'd', 't']) {
       expect(s.getByTestId(id).props.accessibilityLabel).toBe('Loading');
       expect(s.getByTestId(id).props.accessibilityState).toEqual({ busy: true });

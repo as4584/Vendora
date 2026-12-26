@@ -27,12 +27,16 @@ class TransactionCreate(BaseModel):
     def check_amounts(self):
         if self.fee_amount > self.gross_amount:
             raise ValueError("Fee cannot exceed gross amount")
+        if self.client_request_id and self.external_reference_id:
+            raise ValueError("Send client_request_id or external_reference_id, not both.")
         return self
 
 
 class RefundCreate(BaseModel):
     """Create a refund for an existing transaction."""
     reason: Optional[str] = Field(None, max_length=500)
+    # Rung up by mistake: the fee goes away too. On a real refund the card company keeps it.
+    undo: bool = False
 
 
 class TransactionResponse(BaseModel):
@@ -72,6 +76,14 @@ class SaleOrderLine(BaseModel):
     unit_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     # Size variant sold, for items with custom_attributes.variants.
     size: Optional[str] = Field(None, min_length=1, max_length=50)
+    # Numbers scanned off single units (RSN-000123). The rest of the quantity is taken oldest first.
+    units: list[str] = Field(default=[], max_length=100)
+
+    @model_validator(mode="after")
+    def _units_fit(self):
+        if len(self.units) > self.quantity:
+            raise ValueError("More units were scanned than are being sold.")
+        return self
 
 
 class PaymentPart(BaseModel):

@@ -178,3 +178,49 @@ def test_list_missing_cost_filter(client, db, test_user, auth_headers):
     r = client.get("/api/v1/inventory?missing_cost=true", headers=auth_headers)
     assert r.status_code == 200
     assert [i["name"] for i in r.json()["items"]] == ["No cost"]
+
+
+def test_count_only_sellers_see_units_and_what_is_unpriced(client, db, test_user, auth_headers):
+    def add(name, **kw):
+        r = client.post("/api/v1/inventory", json={"name": name, **kw}, headers=auth_headers)
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    bare = add("No prices", quantity=7)
+    add("Price only", quantity=2, expected_sell_price="10.00")
+    both = add("Both", quantity=1, buy_price="0.00", expected_sell_price="5.00")
+    gone = add("Sold out", quantity=1)
+    client.put(f"/api/v1/inventory/{gone}", json={"quantity": 0}, headers=auth_headers)
+
+    listed = client.get("/api/v1/inventory?missing_price=true&available_only=true", headers=auth_headers).json()
+    assert [i["id"] for i in listed["items"]] == [bare]
+    dash = client.get("/api/v1/dashboard", headers=auth_headers).json()
+    assert (dash["units_in_stock"], dash["items_missing_price"], dash["items_missing_cost"]) == (10, 1, 2)
+
+    client.put(f"/api/v1/inventory/{bare}", json={"expected_sell_price": "3.00"}, headers=auth_headers)
+    dash = client.get("/api/v1/dashboard", headers=auth_headers).json()
+    assert dash["items_missing_price"] == 0
+    assert both  # a cost of $0 counts as entered, not missing
+
+
+def test_ebay_test_environment_never_prices_real_stock(monkeypatch):
+    """Sandbox listings are made up; production must say unavailable instead of showing them."""
+    import asyncio
+
+    import pytest
+
+    from app.config import settings
+    from app.services import ebay_listing
+
+    async def never(*_a, **_k):
+        raise AssertionError("asked eBay")
+
+    monkeypatch.setattr(ebay_listing.ebay_http, "app_token", never)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "EBAY_ENV", "sandbox")
+    with pytest.raises(ebay_listing.EbayApiError) as err:
+        asyncio.run(ebay_listing.fetch_comps("iPhone 13"))
+    assert err.value.ebay_status == 503
+    monkeypatch.setattr(settings, "EBAY_ENV", "production")
+    with pytest.raises(AssertionError):  # real keys: the lookup goes ahead
+        asyncio.run(ebay_listing.fetch_comps("iPhone 13"))

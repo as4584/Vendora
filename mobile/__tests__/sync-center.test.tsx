@@ -85,7 +85,7 @@ describe('SyncCenterScreen', () => {
   it('renders the integrations list, connection state, and sync history', async () => {
     const screen = render(<SyncCenterScreen />);
     await waitFor(() => {
-      expect(screen.getByText('Integrations')).toBeTruthy();
+      expect(screen.getByText('Connected apps')).toBeTruthy();
       expect(screen.getByText('Lightspeed')).toBeTruthy();
       expect(screen.getByText('eBay')).toBeTruthy();
       expect(screen.getByText('Connected')).toBeTruthy();
@@ -98,7 +98,7 @@ describe('SyncCenterScreen', () => {
 
   it('has no sync button; pull-to-refresh syncs connected providers only', async () => {
     const screen = render(<SyncCenterScreen />);
-    await screen.findByText('Integrations');
+    await screen.findByText('Connected apps');
     expect(screen.queryByText('Sync All Now')).toBeNull();
     expect(screen.getByText(/syncs automatically/)).toBeTruthy();
     const control = screen.UNSAFE_getByType(require('react-native').RefreshControl);
@@ -148,7 +148,7 @@ describe('SyncCenterScreen', () => {
     (apiMock.getSquareStatus as jest.Mock).mockResolvedValue({ connected: true, last_synced_at: new Date(now - 2 * 3600000).toISOString() });
     (apiMock.getCloverStatus as jest.Mock).mockResolvedValue({ connected: true, last_synced_at: new Date(now - 50 * 3600000).toISOString() });
     const screen = render(<SyncCenterScreen />);
-    await screen.findByText('Integrations');
+    await screen.findByText('Connected apps');
     expect(screen.getByText('Last sync 5m ago')).toBeTruthy();
     expect(screen.getByText('Last sync 2h ago')).toBeTruthy();
     expect(screen.getByText('Last sync 2d ago')).toBeTruthy();
@@ -162,7 +162,7 @@ describe('SyncCenterScreen', () => {
     (apiMock.listSyncRuns as jest.Mock).mockRejectedValue(new Error('x'));
     (apiMock.listReconciliationIssues as jest.Mock).mockRejectedValue(new Error('x'));
     const screen = render(<SyncCenterScreen />);
-    await screen.findByText('Integrations');
+    await screen.findByText('Connected apps');
     expect(screen.getAllByText('Not connected').length).toBe(5);
   });
 
@@ -170,7 +170,7 @@ describe('SyncCenterScreen', () => {
     (apiMock.getSquareStatus as jest.Mock).mockResolvedValue({ connected: true, last_synced_at: null });
     (apiMock.triggerSquareSync as jest.Mock).mockRejectedValue(new Error('sq down'));
     const screen = render(<SyncCenterScreen />);
-    await screen.findByText('Integrations');
+    await screen.findByText('Connected apps');
     const control = screen.UNSAFE_getByType(require('react-native').RefreshControl);
     await act(async () => control.props.onRefresh());
     await waitFor(() => expect(apiMock.listSyncRuns).toHaveBeenCalledTimes(2));
@@ -179,7 +179,7 @@ describe('SyncCenterScreen', () => {
 
   it('refreshes via pull-to-refresh', async () => {
     const screen = render(<SyncCenterScreen />);
-    await screen.findByText('Integrations');
+    await screen.findByText('Connected apps');
     const control = screen.UNSAFE_getByType(require('react-native').RefreshControl);
     await act(async () => control.props.onRefresh());
     await waitFor(() => expect(apiMock.listSyncRuns).toHaveBeenCalledTimes(2));

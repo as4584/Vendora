@@ -57,5 +57,5 @@ test('empty stock has a clear next action on a small screen', async ({ page }) =
   await expect(page.getByTestId('sale-empty-add-stock')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('checkout-empty.png') });
   await page.getByTestId('sale-empty-add-stock').click();
-  await expect(page.getByText('Scan a box', { exact: true })).toBeVisible();
+  await expect(page.getByText('No barcode?', { exact: true })).toBeVisible();
 });

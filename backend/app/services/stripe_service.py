@@ -8,7 +8,7 @@ Per ROADMAP Sprint 3:
 """
 import logging
 from decimal import Decimal
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -39,6 +39,9 @@ def is_event_processed(db: Session, event_id: str) -> bool:
     ).first() is not None
 
 
+CLAIM_LASTS = timedelta(minutes=5)
+
+
 def record_event(db: Session, event_id: str, event_type: str) -> None:
     """Record a processed webhook event."""
     event = db.query(WebhookEvent).filter(WebhookEvent.event_id == event_id).first()
@@ -50,9 +53,21 @@ def record_event(db: Session, event_id: str, event_type: str) -> None:
 
 
 def claim_event(db: Session, event_id: str, event_type: str) -> WebhookEvent | None:
-    """Claim an event before side effects; a unique row serializes concurrent delivery."""
-    if db.query(WebhookEvent.id).filter(WebhookEvent.event_id == event_id).first():
-        return None
+    """Claim an event before side effects; a unique row serializes concurrent delivery.
+
+    None: it was already handled. Raises 409 while another delivery is being worked on, so the
+    sender tries again. A claim whose worker died is free again after a few minutes.
+    """
+    known = db.query(WebhookEvent).filter(WebhookEvent.event_id == event_id).with_for_update().first()
+    if known:
+        if known.processed:
+            return None
+        if known.updated_at > datetime.now(timezone.utc) - CLAIM_LASTS:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="This event is being processed. Send it again later.")
+        known.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return known
     event = WebhookEvent(event_id=event_id, event_type=event_type, processed=False)
     try:
         db.add(event)
@@ -61,7 +76,7 @@ def claim_event(db: Session, event_id: str, event_type: str) -> WebhookEvent | N
         return event
     except IntegrityError:
         db.rollback()
-        return None
+        raise HTTPException(status_code=409, detail="This event is being processed. Send it again later.")
 
 
 def release_event_claim(db: Session, event_id: str) -> None:
@@ -103,10 +118,24 @@ def create_payment_intent(
             detail="Invoice must be in 'sent' status to create a payment.",
         )
 
+    # Locked, so two taps share one payment instead of each getting their own.
+    db.refresh(invoice, with_for_update=True)
+    if invoice.status != "sent" or invoice.amount_paid:
+        raise HTTPException(status_code=409, detail="This invoice was just paid or changed. Open it again.")
     # Convert total to cents for Stripe
     amount_cents = int(Decimal(str(invoice.total)) * 100)
+    before = invoice.stripe_payment_intent_id
+    if before:
+        open_intent = stripe.PaymentIntent.retrieve(before)
+        if open_intent.status == "succeeded":
+            raise HTTPException(status_code=409, detail="A card payment for this invoice already went through.")
+        if open_intent.amount == amount_cents and open_intent.status != "canceled":
+            db.commit()
+            return {"client_secret": open_intent.client_secret, "payment_intent_id": open_intent.id}
+        close_payment_intent(invoice)
 
     intent = stripe.PaymentIntent.create(
+        idempotency_key=f"invoice:{invoice.id}:{amount_cents}:{before or 'first'}",
         amount=amount_cents,
         currency="usd",
         metadata={
@@ -124,6 +153,20 @@ def create_payment_intent(
         "client_secret": intent.client_secret,
         "payment_intent_id": intent.id,
     }
+
+
+def close_payment_intent(invoice: Invoice) -> None:
+    """Before cash is taken or the invoice is voided: its open card payment must not go through as well."""
+    if not invoice.stripe_payment_intent_id:
+        return
+    if STRIPE_AVAILABLE:
+        try:
+            if stripe.PaymentIntent.retrieve(invoice.stripe_payment_intent_id).status != "canceled":
+                stripe.PaymentIntent.cancel(invoice.stripe_payment_intent_id)
+        except stripe.StripeError:
+            raise HTTPException(
+                status_code=409, detail="A card payment for this invoice is going through. Try again in a minute.")
+    invoice.stripe_payment_intent_id = None
 
 
 def handle_payment_intent_succeeded(db: Session, event_data: dict) -> None:
@@ -153,11 +196,13 @@ def handle_payment_intent_succeeded(db: Session, event_data: dict) -> None:
     received = payment_intent.get("amount_received", payment_intent.get("amount"))
     if (
         pi_id != invoice.stripe_payment_intent_id
+        or invoice.status not in ("draft", "sent")
+        or invoice.amount_paid
         or received != expected_cents
         or str(payment_intent.get("currency", "usd")).lower() != "usd"
     ):
-        logger.warning(
-            "Ignoring payment_intent %s for invoice %s: intent or amount mismatch "
+        logger.error(  # money came in that no invoice accounts for: someone has to look
+            "Ignoring payment_intent %s for invoice %s: intent, status or amount mismatch "
             "(expected %s cents, received %s).",
             pi_id, invoice.id, expected_cents, received,
         )
@@ -299,6 +344,8 @@ def handle_subscription_event(db: Session, event_type: str, event_data: dict) ->
         sub = db.query(Subscription).filter(
             Subscription.stripe_subscription_id == stripe_sub_id
         ).first()
+        if sub and sub.status == "cancelled":
+            return  # it was cancelled before this older event arrived
         if not sub:
             sub = Subscription(user_id=user_id)
 
@@ -326,6 +373,10 @@ def handle_subscription_event(db: Session, event_type: str, event_data: dict) ->
         sub = db.query(Subscription).filter(
             Subscription.stripe_subscription_id == stripe_sub_id
         ).first()
+        if not sub and stripe_sub_id and db.query(User.id).filter(User.id == user_id).first():
+            # Its "created" event is still on the way: remember that it already ended.
+            sub = Subscription(user_id=user_id, stripe_subscription_id=stripe_sub_id,
+                               stripe_customer_id=subscription_data.get("customer"), tier="pro")
         if sub:
             sub.status = "cancelled"
             db.add(sub)

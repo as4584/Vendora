@@ -1,7 +1,8 @@
-import { Tabs } from "expo-router";
-import { View, StyleSheet, Text, TouchableOpacity, GestureResponderEvent } from "react-native";
+import { Tabs, useRouter } from "expo-router";
+import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
 import { COLORS, FONT_SCALE } from "../../theme/tokens";
 import { GlassBlur } from "../../components/Backdrop";
+import { screenLayout } from "../../components/FreshEachVisit";
 import { Icon, type IconName } from "../../components/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/auth";
@@ -14,15 +15,34 @@ function renderTabIcon(name: IconName, nameActive: IconName) {
   return TabIcon;
 }
 
-/** Floating center "+" button used for the Add Stock tab. */
-function AddFab({ onPress }: { onPress?: (e: GestureResponderEvent) => void }) {
+/** The big center button: always a fresh scan. */
+function ScanFab() {
+  const router = useRouter();
   return (
-    <TouchableOpacity style={styles.fabWrap} activeOpacity={0.85} onPress={onPress} accessibilityRole="button" accessibilityLabel="Add stock">
+    <TouchableOpacity style={styles.fabWrap} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Scan"
+      onPress={() => router.navigate({ pathname: "/inventory/scan", params: { new: String(Date.now()) } })}>
       <View style={styles.fab}>
-        <Icon name="add" size={30} color="#FFFFFF" />
+        <Icon name="scan" size={28} color="#FFFFFF" />
       </View>
     </TouchableOpacity>
   );
+}
+
+/** Pages opened from another page. They go back to where you were, not to a tab's start. */
+const MAIN = ["dashboard", "inventory/index", "inventory/scan", "more"];
+export function BackButton() {
+  const router = useRouter();
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={styles.back}
+      onPress={() => router.canGoBack() ? router.back() : router.navigate("/inventory")}>
+      <Icon name="chevron-back" size={26} color={COLORS.text} />
+    </TouchableOpacity>
+  );
+}
+export function headerLeft(route: { name: string; params?: object }) {
+  // Quick Sale is a tab, unless something was sent to it to sell.
+  const page = route.name === "inventory/sale" ? !!(route.params as { add?: string } | undefined)?.add : !MAIN.includes(route.name);
+  return page ? () => <BackButton /> : undefined;
 }
 
 export default function TabsLayout() {
@@ -36,7 +56,10 @@ export default function TabsLayout() {
   return (
     <Tabs
       key={user.id}
-      screenOptions={{
+      backBehavior="history"
+      screenLayout={screenLayout}
+      screenOptions={({ route }) => ({
+        headerLeft: headerLeft(route),
         headerStyle: { backgroundColor: COLORS.bg },
         headerShadowVisible: false,
         headerTintColor: COLORS.text,
@@ -64,7 +87,7 @@ export default function TabsLayout() {
           </Text>
         ),
         tabBarItemStyle: { paddingVertical: 2 },
-      }}
+      })}
     >
       <Tabs.Screen
         name="dashboard"
@@ -75,12 +98,8 @@ export default function TabsLayout() {
         options={{ title: "Inventory", headerShown: false, tabBarIcon: renderTabIcon("cube-outline", "cube") }}
       />
       <Tabs.Screen
-        name="inventory/add"
-        options={{
-          title: "",
-          headerTitle: "Add Stock",
-          tabBarButton: (props) => <AddFab onPress={props.onPress ?? undefined} />,
-        }}
+        name="inventory/scan"
+        options={{ title: "", headerTitle: "Scan", tabBarButton: () => <ScanFab /> }}
       />
       <Tabs.Screen
         name="inventory/sale"
@@ -100,13 +119,19 @@ export default function TabsLayout() {
       <Tabs.Screen name="inventory/components/ItemQuickSheet" options={{ href: null }} />
       <Tabs.Screen name="inventory/import" options={{ href: null, headerTitle: "Import Inventory" }} />
       <Tabs.Screen name="inventory/batch-scan" options={{ href: null, headerTitle: "Batch Scan" }} />
-      <Tabs.Screen name="inventory/add-costs" options={{ href: null, headerTitle: "Add Costs" }} />
+      <Tabs.Screen name="inventory/match" options={{ href: null, headerTitle: "Identify items" }} />
+      <Tabs.Screen name="inventory/add-costs" options={{ href: null, headerTitle: "Add Prices" }} />
       <Tabs.Screen name="inventory/aging" options={{ href: null, headerTitle: "Not Selling" }} />
       <Tabs.Screen name="inventory/trade" options={{ href: null, headerTitle: "Trade" }} />
-      <Tabs.Screen name="inventory/scan" options={{ href: null, headerTitle: "Resqlo Scan" }} />
+      <Tabs.Screen name="inventory/add" options={{ href: null, headerTitle: "All Details" }} />
+      <Tabs.Screen name="inventory/new" options={{ href: null, headerTitle: "New Item" }} />
       <Tabs.Screen name="inventory/locations" options={{ href: null, headerTitle: "Shelves" }} />
       <Tabs.Screen name="inventory/location" options={{ href: null, headerTitle: "Shelf" }} />
       <Tabs.Screen name="inventory/labels" options={{ href: null, headerTitle: "Labels" }} />
+      <Tabs.Screen name="inventory/label" options={{ href: null, headerTitle: "Print Label" }} />
+      <Tabs.Screen name="inventory/restock" options={{ href: null, headerTitle: "Add Inventory" }} />
+      <Tabs.Screen name="inventory/units" options={{ href: null, headerTitle: "Every Single One" }} />
+      <Tabs.Screen name="inventory/deleted" options={{ href: null, headerTitle: "Recently Deleted" }} />
       <Tabs.Screen name="settings/sync-center" options={{ href: null, headerTitle: "Sync Center" }} />
       <Tabs.Screen name="settings/import-sales" options={{ href: null, headerTitle: "Import Sales" }} />
       <Tabs.Screen name="settings/subscription" options={{ href: null, headerTitle: "Plans & Billing" }} />
@@ -124,6 +149,7 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   tabLabel: { fontSize: 11, fontWeight: "500" },
+  back: { width: 44, height: 44, marginLeft: 6, alignItems: "center", justifyContent: "center" },
   fabWrap: {
     top: -18,
     justifyContent: "center",

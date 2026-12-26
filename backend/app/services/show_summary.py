@@ -6,10 +6,10 @@ Money definitions (see app.services.checkout):
     net_sales = subtotal - discounts            (revenue, excludes tax)
     tax       = sales tax collected (owed to the state, never profit)
     refunds   = revenue given back on refunds   (tax refunded is tracked apart)
-    fees      = processing fees on sales        (not returned on refunds)
+    fees      = processing fees on sales        (returned only when a sale is undone)
     cost      = cost of goods sold, net of refunded units going back to stock
     profit    = net_sales - refunds - fees - cost
-    collected = net_sales + tax - refunds - refunded tax   (money taken in)
+    collected = money taken in, minus money given back      (a trade counts only its cash)
 
 Payment breakdown: for orders with payment parts (order_payments), each part
 counts under its own method, so a $200 cash + $85 card order puts $200 in the
@@ -28,8 +28,9 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models.inventory import InventoryItem
-from app.models.transaction import OrderPayment, Transaction
+from app.models.transaction import OrderPayment, Trade, Transaction
 from app.services.checkout import allocate
+from app.services.profit import fee_returned
 
 ZERO = Decimal("0.00")
 
@@ -56,7 +57,7 @@ def build_show_summary(db: Session, user_id, since: datetime, until: datetime) -
     discounts = sum((_d(t.discount_amount) for t in sales), ZERO)
     net_sales = sum((_d(t.gross_amount) for t in sales), ZERO)
     tax = sum((_d(t.tax_amount) for t in sales), ZERO)
-    fees = sum((_d(t.fee_amount) for t in sales), ZERO)
+    fees = sum((_d(t.fee_amount) for t in sales), ZERO) - sum((fee_returned(t) for t in refunds), ZERO)
     refund_amount = sum((_d(t.gross_amount) for t in refunds), ZERO)
     refund_tax = sum((_d(t.tax_amount) for t in refunds), ZERO)
     # Refunds carry the negative of the original cost (the unit is restocked).
@@ -87,9 +88,13 @@ def build_show_summary(db: Session, user_id, since: datetime, until: datetime) -
             for part in parts_by_order[t.order_id]:
                 by_method[part.method]["collected"] += _d(part.amount)
                 by_method[part.method]["count"] += 1
-        else:
+        elif t.method != "trade":  # what a trade brought in is stock, not money
             by_method[t.method]["collected"] += _d(t.gross_amount) + _d(t.tax_amount)
             by_method[t.method]["count"] += 1
+    if part_order_ids:  # cash handed over in a trade left the box
+        for cash, method in db.query(Trade.cash_amount, Trade.cash_method).filter(
+                Trade.user_id == user_id, Trade.order_id.in_(order_ids), Trade.cash_amount < 0):
+            by_method[method or "cash"]["refunded"] -= cash
     for t in refunds:
         amount = _d(t.gross_amount) + _d(t.tax_amount)
         parts = parts_by_order.get(t.order_id) if t.order_id else None
@@ -161,7 +166,7 @@ def build_show_summary(db: Session, user_id, since: datetime, until: datetime) -
         "cost_of_goods": cost,
         "sales_missing_cost": missing_cost,
         "profit": profit,
-        "collected": net_sales + tax - refund_amount - refund_tax,
+        "collected": sum((p["net"] for p in payments), ZERO),
         "payments": payments,
         "top_items": top_items,
     }

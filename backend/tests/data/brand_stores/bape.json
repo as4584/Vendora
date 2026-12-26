@@ -1,0 +1,125 @@
+[
+  {
+    "title": "ABC CAMO DOUBLE SHARK FULL ZIP HOODIE MENS",
+    "handle": "1m70-115-007",
+    "vendor": "BAPE",
+    "product_type": "CUT AND SEWN",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "ABC Camo - Blue",
+          "ABC Camo - Green",
+          "ABC Camo - Pink"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "2XL",
+          "L",
+          "M",
+          "S",
+          "XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 47700646658226,
+        "price": "645.00",
+        "compare_at_price": null,
+        "title": "ABC Camo - Blue / 2XL",
+        "option1": "ABC Camo - Blue",
+        "option2": "2XL",
+        "available": false
+      }
+    ],
+    "images": []
+  },
+  {
+    "title": "ABC CAMO SHARK FULL ZIP DOUBLE HOODIE MENS",
+    "handle": "1m80-115-013-blu",
+    "vendor": "BAPE",
+    "product_type": "CUT AND SEWN",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "ABC Camo - Blue"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL",
+          "3XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 68174746943666,
+        "price": "549.00",
+        "compare_at_price": null,
+        "title": "ABC Camo - Blue / S",
+        "option1": "ABC Camo - Blue",
+        "option2": "S",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0214/3706/files/001ZPM801013_BLU_C.jpg?v=1797963610"
+      }
+    ]
+  },
+  {
+    "title": "BAPE X LISA CROCHET LISA SHARK FULL ZIP HOODIE LADIES",
+    "handle": "2m73-215-905-pnk",
+    "vendor": "BAPE X LISA",
+    "product_type": "CUT AND SEWN",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Pink"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "S",
+          "M",
+          "L"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 68175073050802,
+        "price": "595.00",
+        "compare_at_price": null,
+        "title": "Pink / S",
+        "option1": "Pink",
+        "option2": "S",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0214/3706/files/002ZPM732905_PNK_A.jpg?v=1797269481"
+      }
+    ]
+  }
+]

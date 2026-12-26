@@ -3,7 +3,7 @@
 Provides aggregated business metrics per ROADMAP Sprint 2:
     Revenue today, net profit, inventory value.
 """
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies.auth import get_current_user
+from app.dependencies.timezone import seller_zone
 from app.models.user import User
 from app.schemas.dashboard import (
     AdvancedAnalyticsResponse,
@@ -19,6 +20,7 @@ from app.schemas.dashboard import (
     ShowStartRequest,
     ShowSummaryResponse,
 )
+from app.services.estimates import totals as estimate_totals
 from app.services.show_summary import build_show_summary
 from app.models.inventory import InventoryItem
 from app.models.transaction import Transaction
@@ -36,11 +38,12 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 @router.get("", response_model=DashboardResponse)
 def get_dashboard(
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Return all dashboard metrics for the current user."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(zone)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     week_start = today_start - timedelta(days=today_start.weekday())
     month_start = today_start.replace(day=1)
@@ -78,6 +81,10 @@ def get_dashboard(
         items_in_stock=counts["items_in_stock"],
         items_listed=counts["items_listed"],
         items_sold=counts["items_sold"],
+        units_in_stock=inv["units_in_stock"],
+        items_missing_price=inv["items_missing_price"],
+        items_missing_cost=inv["items_missing_cost"],
+        **estimate_totals(db, uid),
         total_transactions=txn_counts["total_transactions"],
         total_refunds=txn_counts["total_refunds"],
     )
@@ -86,6 +93,7 @@ def get_dashboard(
 @router.get("/advanced", response_model=AdvancedAnalyticsResponse)
 def get_advanced_analytics(
     days: int = 30,
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -93,7 +101,8 @@ def get_advanced_analytics(
     if current_user.subscription_tier != "pro":
         raise HTTPException(status_code=403, detail="Advanced analytics requires Pro.")
     days = max(7, min(days, 90))
-    start = datetime.now(timezone.utc) - timedelta(days=days - 1)
+    first = datetime.now(zone).date() - timedelta(days=days - 1)
+    start = datetime(first.year, first.month, first.day, tzinfo=zone)
     transactions = db.query(Transaction).filter(
         Transaction.user_id == current_user.id,
         Transaction.created_at >= start,
@@ -104,31 +113,33 @@ def get_advanced_analytics(
     category_map: dict[str, dict] = {}
     sale_revenue = Decimal("0")
     sale_net = Decimal("0")
-    sale_count = 0
+    orders, sold = set(), Decimal("0")
     item_ids = {txn.item_id for txn in transactions if txn.item_id}
     items = db.query(InventoryItem).filter(InventoryItem.id.in_(item_ids)).all() if item_ids else []
     item_categories = {item.id: item.category or "Uncategorized" for item in items}
 
     for transaction in transactions:
-        date_key = transaction.created_at.date().isoformat()
+        date_key = transaction.created_at.astimezone(zone).date().isoformat()
         bucket = daily_map.setdefault(date_key, {"revenue": Decimal("0"), "net": Decimal("0"), "transactions": 0})
         sign = Decimal("-1") if transaction.is_refund else Decimal("1")
         bucket["revenue"] += sign * transaction.gross_amount
         cost = transaction.cost_amount or Decimal("0")
         bucket["net"] += transaction.net_amount - cost
         bucket["transactions"] += 1
+        # Refunds come off the totals too, so these match Home.
+        sale_revenue += sign * transaction.gross_amount
+        sale_net += transaction.net_amount - cost
+        category = item_categories.get(transaction.item_id, "Uncategorized")
+        cat = category_map.setdefault(category, {"revenue": Decimal("0"), "units_sold": 0})
+        cat["revenue"] += sign * transaction.gross_amount
+        cat["units_sold"] += int(sign) * transaction.quantity
         if not transaction.is_refund:
-            sale_revenue += transaction.gross_amount
-            sale_net += transaction.net_amount - cost
-            sale_count += 1
-            category = item_categories.get(transaction.item_id, "Uncategorized")
-            cat = category_map.setdefault(category, {"revenue": Decimal("0"), "units_sold": 0})
-            cat["revenue"] += transaction.gross_amount
-            cat["units_sold"] += transaction.quantity
+            orders.add(transaction.order_id or transaction.invoice_id or transaction.id)
+            sold += transaction.gross_amount
 
     daily = []
     for offset in range(days):
-        date_key = (start + timedelta(days=offset)).date().isoformat()
+        date_key = (first + timedelta(days=offset)).isoformat()
         bucket = daily_map.get(date_key, {"revenue": Decimal("0"), "net": Decimal("0"), "transactions": 0})
         daily.append({"date": date_key, **bucket})
 
@@ -143,7 +154,7 @@ def get_advanced_analytics(
         period_days=days,
         revenue=sale_revenue,
         net=sale_net,
-        average_order_value=sale_revenue / sale_count if sale_count else Decimal("0"),
+        average_order_value=sold / len(orders) if orders else Decimal("0"),
         sell_through_rate=sell_through,
         daily=daily,
         categories=categories,
@@ -221,10 +232,11 @@ def end_show(
 
 @router.get("/savings", response_model=SavingsResponse)
 def get_savings_this_month(
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Time and fees Resqlo handled for the seller this calendar month."""
-    from app.services.savings import get_savings
+    from app.services.savings import get_savings, month_start
 
-    return get_savings(db, current_user.id)
+    return get_savings(db, current_user.id, month_start(datetime.now(zone)))

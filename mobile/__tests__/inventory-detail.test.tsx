@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as apiMock from '../services/api';
 import ItemDetailScreen from '../app/(tabs)/inventory/[id]';
 
+jest.mock('../components/StockHistory', () => ({ StockHistory: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -29,8 +30,10 @@ const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSearchParams = jest.fn((): { id?: string } => ({ id: 'test-item-id' }));
+let mockFocused = true;
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void) => require('react').useEffect(mockFocused ? cb : () => {}, [cb, mockFocused]),
   useLocalSearchParams: () => mockSearchParams(),
   useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
   Stack: { Screen: () => null },
@@ -95,6 +98,8 @@ function makeItem(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocused = true;
+  (apiMock.getItem as jest.Mock).mockReset().mockResolvedValue(makeItem());
   mockBack.mockClear();
   mockPush.mockClear();
   mockReplace.mockClear();
@@ -115,11 +120,51 @@ describe('ItemDetailScreen', () => {
     alertSpy.mockRestore();
   });
 
-  it('opens price labels for this item', async () => {
+  it.each(['before', 'after'])('hides Lamp pricing received %s refocusing on the same item renamed Desk', async (timing) => {
+    const lamp = makeItem({ name: 'Lamp', category: 'home', sku: null, size: null });
+    (apiMock.getItem as jest.Mock).mockResolvedValueOnce(lamp).mockResolvedValue({ ...lamp, name: 'Desk' });
+    let finishPricing!: () => void;
+    const pending = new Promise<void>((resolve) => { finishPricing = resolve; });
+    (apiMock.getMarketPrice as jest.Mock).mockReturnValueOnce(pending.then(() => ({
+      sources: [{ source: 'ebay', label: 'eBay', price: 29 }],
+      internal_history: { avg_sold_price: 28, sample_count: 2 },
+    })));
+    (apiMock.getPricingSuggestion as jest.Mock).mockReturnValueOnce(pending.then(() => ({
+      item_id: lamp.id, suggested_price: 28, reason: 'Recent Lamp sales', confidence: 'high', basis: 'history',
+    })));
+    const screen = render(<ItemDetailScreen />);
+    fireEvent.press(await screen.findByText('Check Market Price'));
+    expect(apiMock.getMarketPrice).toHaveBeenCalledWith('Lamp', undefined);
+    expect(apiMock.getPricingSuggestion).toHaveBeenCalledWith(lamp.id);
+    if (timing === 'before') {
+      await act(async () => finishPricing());
+      expect(screen.getByText('$28.00')).toBeTruthy();
+      expect(screen.getByText('$29.00')).toBeTruthy();
+    }
+
+    mockFocused = false;
+    screen.rerender(<ItemDetailScreen />);
+    mockFocused = true;
+    screen.rerender(<ItemDetailScreen />);
+    await screen.findByText('Desk');
+    if (timing === 'after') await act(async () => finishPricing());
+    expect(screen.queryByText('$28.00')).toBeNull();
+    expect(screen.queryByText('$29.00')).toBeNull();
+    expect(screen.getByText('Check Market Price')).toBeTruthy();
+  });
+
+  it('prints a label or adds stock from beside the sizes', async () => {
+    (apiMock.getItem as jest.Mock).mockResolvedValue(makeItem({
+      custom_attributes: { variants: [{ size: '9', quantity: 2 }, { size: '10', quantity: 0 }] },
+    }));
     const screen = render(<ItemDetailScreen />);
     await screen.findByTestId('print-item-label');
+    expect(screen.getByText('Sizes in stock')).toBeTruthy();
+    expect(screen.getByText('Sold out')).toBeTruthy();
     fireEvent.press(screen.getByTestId('print-item-label'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/inventory/labels', params: { ids: expect.any(String) } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/inventory/label', params: { id: 'test-item-id' } });
+    fireEvent.press(screen.getByTestId('add-stock'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/inventory/restock', params: { id: 'test-item-id' } });
   });
 
   it('copies the SKU and UPC with a tap', async () => {

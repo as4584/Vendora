@@ -13,6 +13,7 @@ jest.mock("expo-camera", () => ({
   CameraView: (p: any) => { mockFrame = p.onBarcodeScanned; return null; },
 }));
 jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => ({}),
   useRouter: () => ({ push: mockPush }),
   useFocusEffect: (fn: () => void) => jest.requireActual("react").useEffect(fn, [fn]),
 }));
@@ -46,7 +47,7 @@ it("asks for the camera, and typing still works without it", async () => {
   mockGranted = false;
   const onCode = jest.fn(async (_: string) => { throw new Error("x"); });
   const s = render(<CodeReader hint="Scan" onCode={onCode} />);
-  fireEvent.press(s.getByText("Enable camera"));
+  fireEvent.press(s.getByText("Turn on the camera"));
   expect(mockRequest).toHaveBeenCalled();
   fireEvent.changeText(s.getByLabelText("Barcode"), " A1 ");
   await act(async () => { fireEvent(s.getByLabelText("Barcode"), "submitEditing", { nativeEvent: { text: " A1 " } }); });
@@ -69,19 +70,14 @@ it("quantity stays within what the shelf holds", () => {
   expect(onChange).toHaveBeenLastCalledWith(3);
 });
 
-it("an unknown barcode can be linked, added or turned into a rule", async () => {
-  mock.lookupScan.mockResolvedValueOnce({ code: "999", kind: "unknown", matched_by: null, item: null, location: null });
-  const s = render(<Scan />);
-  await act(async () => mockFrame({ data: "999" }));
-  expect(mockSheet.code).toBe("999");
-  mock.lookupScan.mockResolvedValue({ code: "999", kind: "item", matched_by: "linked", location: null,
+it("shows the product's picture, and a new barcode goes to its details", async () => {
+  mock.lookupScan.mockResolvedValueOnce({ code: "1", kind: "item", matched_by: "linked", location: null,
     item: { id: "i", name: "Mug", quantity: 1, levels: [], sold: 0 } } as any);
-  await act(async () => mockSheet.onLinked({ id: "i", upc: null }));
-  await waitFor(() => expect(s.getByText("Product identified")).toBeTruthy());
-  expect(s.getByLabelText("Product photo").props.source.uri).toBe("https://img.test/a.jpg");
-  act(() => mockSheet.onAddNew("999"));
-  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/inventory/add", params: { upc: "999" } });
-  act(() => mockSheet.onMakeRule("999"));
-  expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/settings/barcode-rules", params: { sample: "999" } });
-  act(() => mockSheet.onClose());
+  const s = render(<Scan />);
+  await act(async () => mockFrame({ data: "1" }));
+  await waitFor(() => expect(s.getByLabelText("Product photo").props.source.uri).toBe("https://img.test/a.jpg"));
+  fireEvent.press(s.getByText("Scan the next one"));
+  mock.lookupScan.mockResolvedValueOnce({ code: "999", kind: "unknown", matched_by: null, item: null, location: null });
+  await act(async () => mockFrame({ data: "999" }));
+  await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("/inventory/new"));
 });

@@ -14,8 +14,10 @@ from sqlalchemy import (
     Column, String, Numeric, ForeignKey, CheckConstraint,
     Index, Uuid, JSON, text, UniqueConstraint,
 )
+from sqlalchemy.orm import deferred, relationship, validates
 from sqlalchemy.dialects.postgresql import JSONB  # kept for generic compat
 
+from app.models.estimate import ItemEstimate  # noqa: F401 - needed by InventoryItem.estimate_row
 from app.models.base import Base, TimestampMixin, SoftDeleteMixin
 
 
@@ -46,6 +48,8 @@ class InventoryItem(Base, TimestampMixin, SoftDeleteMixin):
             postgresql_where=sa.text("source IS NOT NULL AND external_id IS NOT NULL"),
         ),
         Index("uq_inventory_items_user_rsq_code", "user_id", "rsq_code", unique=True),
+        Index("uq_inventory_items_client_request", "user_id", "client_request_id", unique=True,
+              postgresql_where=text("client_request_id IS NOT NULL")),
     )
 
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -74,11 +78,23 @@ class InventoryItem(Base, TimestampMixin, SoftDeleteMixin):
     platform = Column(String(100), nullable=True)
     status = Column(String(20), nullable=False, server_default="in_stock")
     # Photos — stored as base64 data URLs (consistent with profile_picture approach)
-    photo_front_url = Column(sa.Text, nullable=True)
-    photo_back_url = Column(sa.Text, nullable=True)
+    # Big, so only read when asked for. A list must never drag every full photo along.
+    photo_front_url = deferred(Column(sa.Text, nullable=True))
+    photo_back_url = deferred(Column(sa.Text, nullable=True))
+    # The little copy lists show. Kept in step by _tidy_photo.
+    photo_thumb = Column(sa.Text, nullable=True)
+    # Set by the app that created it, so a retry never makes a second one.
+    client_request_id = Column(String(64), nullable=True)
 
     # Quantity — number of units (variants per-size breakdown lives in custom_attributes.variants)
     quantity = Column(sa.Integer, nullable=False, server_default="1")
+
+    # Every single unit has its own number (stock_units).
+    track_units = Column(sa.Boolean, nullable=False, default=False, server_default="false")
+
+    # What the spreadsheet said last time: {"counts": {size, or "" for the total: count}, "row": n}.
+    # A column, not custom_attributes: phones send those back whole, and a stale copy would undo it.
+    last_import = Column(JSONB(none_as_null=True), nullable=True)
 
     # Vendor / sourcing
     vendor_name = Column(String(255), nullable=True)
@@ -89,6 +105,45 @@ class InventoryItem(Base, TimestampMixin, SoftDeleteMixin):
     # Integration tracking — dedup key for synced records
     source = Column(String(50), nullable=True, index=True)       # e.g. "lightspeed", "manual"
     external_id = Column(String(255), nullable=True, index=True) # e.g. Lightspeed itemID
+
+    estimate_row = relationship("ItemEstimate", viewonly=True, uselist=False)
+
+    def _current_estimate_row(self, status):
+        """Lists should eager-load estimate_row."""
+        if self.expected_sell_price is not None or self.status not in ("in_stock", "listed") or not self.quantity:
+            return None
+        from app.services.estimates import fingerprint
+        row = self.estimate_row
+        return row if row and row.status == status and row.fingerprint == fingerprint(self) else None
+
+    @validates("photo_front_url", "photo_back_url")
+    def _tidy_photo(self, field, value):
+        from app.services import photos
+
+        value = photos.shrink(value)
+        front = value if field == "photo_front_url" else self.photo_front_url
+        if field == "photo_front_url" or not front:
+            self.photo_thumb = photos.thumb(front or (value if field == "photo_back_url" else self.photo_back_url))
+        return value
+
+    @property
+    def estimate(self):
+        """What this unpriced item probably sells for, or None."""
+        return self._current_estimate_row("ok")
+
+    @property
+    def estimate_options(self):
+        """Products to choose from when we can't tell which one this is."""
+        row = self._current_estimate_row("ask")
+        return row.options if row else None
+
+    @property
+    def estimate_hint(self):
+        """How the seller can help when we could not identify this item."""
+        row = self._current_estimate_row("no_match")
+        if row and row.queued:
+            return "We're still looking for a price. The style code or barcode speeds this up."
+        return row.hint if row else None
 
 
 # ─── Stock ledger ────────────────────────────────────────────────────────────
@@ -180,6 +235,8 @@ class InventoryExternalLink(Base, TimestampMixin):
     listing_status = Column(String(20), nullable=True)
     listed_price = Column(Numeric(10, 2), nullable=True)
     listed_quantity = Column(sa.Integer, nullable=True)
+    # The count the other app last told us. NULL: not known yet, or we own the count.
+    last_quantity = Column(sa.Integer, nullable=True)
 
 
 # ─── Spreadsheet import ───────────────────────────────────────────────────────

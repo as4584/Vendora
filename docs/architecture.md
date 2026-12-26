@@ -272,3 +272,8 @@ Insights analytics service
 `inventory_items.quantity` is what the business owns; `stock_levels` is where it is; `stock_movements` is the
 append-only history. The phone holds a compact scan index per account, looks codes up locally first, and sends
 changes through the existing outbox. Details: `docs/features/INVENTORY_INTELLIGENCE.md`.
+
+## Estimated value
+
+The outbox worker's sweep prices unpriced stock: card catalogs, the seller's StockX, official brand stores, then a limited queue
+for eBay or US store prices. Results live in `item_estimates` and never touch cost, price, profit or tax. Details: `docs/features/ESTIMATED_VALUE.md`.

@@ -32,6 +32,7 @@ export function syncSummary(
 
 const KIND_LABELS: Record<FailedSync["kind"], string> = {
   create_item: "New item",
+  item_photos: "Photo",
   update_item: "Item edit",
   quick_sale: "Sale",
   sale_order: "Sale",

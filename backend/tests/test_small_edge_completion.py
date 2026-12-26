@@ -150,7 +150,7 @@ def test_database_sqlite_configuration_branch(monkeypatch):
     try:
         monkeypatch.setattr(settings, "DATABASE_URL", "sqlite:///:memory:")
         importlib.reload(database)
-        assert database.connect_args == {"check_same_thread": False}
+        assert database.options == {"connect_args": {"check_same_thread": False}}
     finally:
         monkeypatch.setattr(settings, "DATABASE_URL", original)
         importlib.reload(database)

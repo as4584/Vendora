@@ -4,6 +4,7 @@
  * range and a plain verdict.
  */
 import { estimateFeeCents } from "./platformFees";
+import { parseMoney } from "./money";
 
 export type BuyVerdict = "good" | "thin" | "pass";
 
@@ -38,8 +39,8 @@ export function buyCheck(
   const netLowCents = net(summary.low);
   const netMedianCents = net(summary.median);
   const netHighCents = net(summary.high);
-  const cost = Number(costText.replace(/[$,\s]/g, ""));
-  if (!costText.trim() || !Number.isFinite(cost) || cost < 0) {
+  const cost = parseMoney(costText);
+  if (cost === null || cost < 0) {
     return { netLowCents, netMedianCents, netHighCents, profitLowCents: null, profitMedianCents: null, profitHighCents: null, verdict: null };
   }
   const costCents = toCents(cost);

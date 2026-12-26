@@ -30,6 +30,14 @@ class DashboardResponse(BaseModel):
     items_in_stock: int
     items_listed: int
     items_sold: int
+    # For people who only count stock: how much there is, and what still has no price.
+    units_in_stock: int = 0
+    items_missing_price: int = 0
+    items_missing_cost: int = 0
+    # Unpriced stock only, from similar listings; never part of the totals above.
+    estimated_value: Decimal = Decimal("0.00")
+    items_estimated: int = 0
+    items_to_match: int = 0  # waiting for "Which one is it?"
 
     # Transactions
     total_transactions: int

@@ -1,0 +1,155 @@
+[
+  {
+    "title": "HOLLYWOOD LABEL REGULAR TEE - Walnut Brown",
+    "handle": "hollywood-label-reg-tee-walnut-brown",
+    "vendor": "Amiri",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "MATERIAL",
+        "position": 1,
+        "values": [
+          "Cotton"
+        ]
+      },
+      {
+        "name": "COLOR",
+        "position": 2,
+        "values": [
+          "Walnut Brown"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 3,
+        "values": [
+          "Large",
+          "Medium",
+          "Small",
+          "X-Large",
+          "X-Small",
+          "XX-Large",
+          "XXX-Large"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 50573919977537,
+        "price": "420.00",
+        "compare_at_price": null,
+        "title": "Cotton / Walnut Brown / Large",
+        "option1": "Cotton",
+        "option2": "Walnut Brown",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1056/1394/files/3_PS27_Men_RTW_Tops_Jerseywear_Tee_AM127JR030-00N5_HOLLYWOOD_20LABEL_20C-O_20TEE_Walnut_20Brown_1_c4ff4f73bf1948cc8674580ed9e8732d.png?v=1795468683"
+      }
+    ]
+  },
+  {
+    "title": "AMIRI RIB SKATE TEE - Port",
+    "handle": "amiri-rib-skate-tee-port",
+    "vendor": "Amiri",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "MATERIAL",
+        "position": 1,
+        "values": [
+          "Cotton"
+        ]
+      },
+      {
+        "name": "COLOR",
+        "position": 2,
+        "values": [
+          "Port"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 3,
+        "values": [
+          "Large",
+          "Medium",
+          "Small",
+          "X-Large",
+          "X-Small",
+          "XX-Large",
+          "XXX-Large"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 50573897924673,
+        "price": "550.00",
+        "compare_at_price": null,
+        "title": "Cotton / Port / Large",
+        "option1": "Cotton",
+        "option2": "Port",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1056/1394/files/162_PS27_Men_RTW_Tops_Jerseywear_Tee_AM127JR016-00F2_AMIRI_20RIB_20SKATE_20TEE_Port_1_a0964d68c8744ab6a50271d18be3d2f1.jpg?v=1794335902"
+      }
+    ]
+  },
+  {
+    "title": "CNY GOAT SKATE TEE - Black",
+    "handle": "cny-goat-skate-tee-black",
+    "vendor": "Amiri",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "MATERIAL",
+        "position": 1,
+        "values": [
+          "Cotton"
+        ]
+      },
+      {
+        "name": "COLOR",
+        "position": 2,
+        "values": [
+          "Black"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 3,
+        "values": [
+          "Large",
+          "Medium",
+          "Small",
+          "X-Large",
+          "X-Small",
+          "XX-Large",
+          "XXX-Large"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 50573933019201,
+        "price": "490.00",
+        "compare_at_price": null,
+        "title": "Cotton / Black / Large",
+        "option1": "Cotton",
+        "option2": "Black",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1056/1394/files/9_PS27_Men_RTW_Tops_Jerseywear_Tee_AM127JR080-0002_CNY_20GOAT_20SKATE_20TEE_Black_1_e57f257954a2452cba5eac662bb24e03.png?v=1794261487"
+      }
+    ]
+  }
+]

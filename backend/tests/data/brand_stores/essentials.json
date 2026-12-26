@@ -1,0 +1,134 @@
+[
+  {
+    "title": "Cropped Relaxed Panelled Hoodie",
+    "handle": "essentials-cropped-relaxed-panelled-hoodie-rw00283-vanilla-heather-seal",
+    "vendor": "ESSENTIALS",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Vanilla Heather/ Seal"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "XXXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43115974393917,
+        "price": "96.00",
+        "compare_at_price": "160.00",
+        "title": "Vanilla Heather/ Seal / XS",
+        "option1": "Vanilla Heather/ Seal",
+        "option2": "XS",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1003/3354/files/RW00283_VANILLA_HEATHER_SEAL_1.jpg?v=1781041044"
+      }
+    ]
+  },
+  {
+    "title": "Cropped Relaxed Panelled Hoodie",
+    "handle": "essentials-cropped-relaxed-panelled-hoodie-rw00283-seal-heather-iron-grey",
+    "vendor": "ESSENTIALS",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Seal Heather/ Iron Grey"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "XXXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43115974000701,
+        "price": "96.00",
+        "compare_at_price": "160.00",
+        "title": "Seal Heather/ Iron Grey / XS",
+        "option1": "Seal Heather/ Iron Grey",
+        "option2": "XS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1003/3354/files/RW00283_CROPPED_RELAXED_PANELLED_HOODIE-SEAL_HEATHER_IRON_GREY_1.jpg?v=1781111669"
+      }
+    ]
+  },
+  {
+    "title": "Cropped Relaxed Panelled Hoodie",
+    "handle": "essentials-cropped-relaxed-panelled-hoodie-rw00283-iron-grey-heather-seal-heather",
+    "vendor": "ESSENTIALS",
+    "product_type": "Tops",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Iron Grey Heather/ Seal Heather"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "XXXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 43115973378109,
+        "price": "96.00",
+        "compare_at_price": "160.00",
+        "title": "Iron Grey Heather/ Seal Heather / XS",
+        "option1": "Iron Grey Heather/ Seal Heather",
+        "option2": "XS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/1003/3354/files/RW00283_0120_IRONGREYHEATHER_SEALHEATHER_4.jpg?v=1781205556"
+      }
+    ]
+  }
+]

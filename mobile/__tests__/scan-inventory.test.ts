@@ -102,5 +102,6 @@ test("an unresolved local id never goes over the wire", async () => {
   await recordMovement({ ...receive, item_id: "local_missing" });
   await flushOutbox();
   expect(send).not.toHaveBeenCalled();
-  expect((await getSyncState()).pending).toBe(1);
+  // Kept where the seller can see it, not stuck in front of everything after it.
+  await expect(getSyncState()).resolves.toMatchObject({ pending: 0, failed: 1 });
 });

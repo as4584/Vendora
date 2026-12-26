@@ -31,13 +31,13 @@ async function open(page: Page, movement: () => boolean) {
   });
   await page.goto('/');
   await page.getByText('More', { exact: true }).click();
-  await page.getByText('Resqlo Scan', { exact: true }).click();
-  await expect(page.getByLabel('Barcode')).toBeVisible();
+  await page.getByText('Find, sell or add inventory', { exact: true }).click();
+  await expect(page.getByLabel('Barcode', { exact: true })).toBeVisible();
   return sent;
 }
 async function scan(page: Page, code: string) {
-  await page.getByLabel('Barcode').fill(code);
-  await page.getByLabel('Barcode').press('Enter');
+  await page.getByLabel('Barcode', { exact: true }).fill(code);
+  await page.getByLabel('Barcode', { exact: true }).press('Enter');
 }
 
 test('only the open screen is on screen', async ({ page }) => {
@@ -52,7 +52,7 @@ test('a move whose request was dropped syncs by itself, once', async ({ page }) 
   let up = false;
   const sent = await open(page, () => up);
   await scan(page, 'RSQ-000001');
-  await page.getByText('Move', { exact: true }).click();
+  await page.getByText('Put on another shelf', { exact: true }).click();
   await scan(page, 'RSL-BBBBBB');
   await page.getByLabel('Quantity for Black Tee').fill('4');
   await page.getByText('Confirm', { exact: true }).click();

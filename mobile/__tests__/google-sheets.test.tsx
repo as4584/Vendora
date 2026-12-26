@@ -72,7 +72,7 @@ describe('GoogleSheetsSettingsCard', () => {
   it('shows not configured', async () => {
     m.getGoogleSheetsStatus.mockResolvedValue({ ...CONNECTED, configured: false, connected: false });
     render(<GoogleSheetsSettingsCard />);
-    expect(await screen.findByText('Not configured')).toBeTruthy();
+    expect(await screen.findByText('Coming soon')).toBeTruthy();
     expect(screen.queryByText('Connect Google')).toBeNull();
   });
 

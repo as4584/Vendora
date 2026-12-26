@@ -153,7 +153,7 @@ class TestSquareUpsertItem:
         assert ledger.delta_quantity == 5
         assert ledger.quantity_after == 5
         assert ledger.source_type == "square"
-        assert ledger.idempotency_key == "square:import:VAR_NEW"
+        assert ledger.idempotency_key == f"square:import:{item.id}"
 
     def test_regular_variation_name_uses_parent_only(self, db, test_user):
         run = _make_run(db, test_user.id)
@@ -338,6 +338,12 @@ class TestSquareUpsertItem:
             InventoryStockLedger.event_type == "import_adjust",
         ).count()
         assert count == 1
+
+
+@pytest.fixture(autouse=True)
+def no_payments():
+    with patch.object(square_service, "_fetch_payments", new=AsyncMock(return_value=[])):
+        yield
 
 
 # ─── TestSquareSyncResult ─────────────────────────────────────────────────────

@@ -1,13 +1,13 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import SyncIssuesScreen from '../app/sync-issues';
 import { SyncStatusPill } from '../components/SyncStatusPill';
 import * as offline from '../services/offline';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-const mockDismiss = jest.fn();
-let mockNet = { online: true, pending: 0, failed: 0, lastSync: null as string | null, dismissFailed: mockDismiss };
+let mockNet = { online: true, pending: 0, failed: 0, lastSync: null as string | null };
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
@@ -17,12 +17,14 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('../context/network', () => ({ useNetwork: () => mockNet }));
 jest.mock('../services/offline', () => ({
   getFailedSyncs: jest.fn(async () => []),
+  retryFailedSync: jest.fn(async () => undefined),
+  dismissFailedSync: jest.fn(async () => undefined),
   subscribeSync: jest.fn(() => () => undefined),
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockNet = { online: true, pending: 0, failed: 0, lastSync: null, dismissFailed: mockDismiss };
+  mockNet = { online: true, pending: 0, failed: 0, lastSync: null };
 });
 
 describe('SyncStatusPill', () => {
@@ -49,16 +51,24 @@ describe('SyncIssuesScreen', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it('lists rejected changes with reasons and clears them', async () => {
+  it('shows what was in a rejected change, tries it again, and only removes it when asked twice', async () => {
     mockNet = { ...mockNet, failed: 1, lastSync: new Date().toISOString() };
+    const now = new Date().toISOString();
     (offline.getFailedSyncs as jest.Mock).mockResolvedValue([
-      { id: 'f1', kind: 'quick_sale', message: 'Item no longer exists', createdAt: new Date().toISOString(), failedAt: new Date().toISOString() },
+      { id: 'f1', kind: 'sale_order', message: 'Only 0 available', createdAt: now, failedAt: now, details: ['2 x Shirt, size M, $20.00', 'Paid: cash'], entry: {} },
+      { id: 'old', kind: 'quick_sale', message: 'Item no longer exists', createdAt: now, failedAt: now },
     ]);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const screen = render(<SyncIssuesScreen />);
-    expect(await screen.findByText('Item no longer exists')).toBeTruthy();
-    expect(screen.getByText(/^Sale · /)).toBeTruthy();
+    expect(await screen.findByText('Only 0 available')).toBeTruthy();
+    expect(screen.getByText('2 x Shirt, size M, $20.00')).toBeTruthy();
     expect(screen.getByText(/Last synced just now/)).toBeTruthy();
-    fireEvent.press(screen.getByText('Clear list'));
-    await waitFor(() => expect(mockDismiss).toHaveBeenCalled());
+    // One saved by an older version has nothing to send again.
+    fireEvent.press(screen.getByText('Try again'));
+    expect(offline.retryFailedSync).toHaveBeenCalledWith('f1');
+    fireEvent.press(screen.getAllByText('Remove')[1]);
+    expect(offline.dismissFailedSync).not.toHaveBeenCalled();
+    alert.mock.calls[0][2]![1].onPress!();
+    expect(offline.dismissFailedSync).toHaveBeenCalledWith('f1');
   });
 });

@@ -212,6 +212,7 @@ describe('API endpoint contracts', () => {
     },
     { name: 'invoice PDF', call: () => api.exportInvoicePdf('inv 1'), path: '/invoices/inv 1/pdf' },
     { name: 'item', call: () => api.getItem('item-1'), path: '/inventory/item-1' },
+    { name: 'which product it is', call: () => api.answerEstimate('item-1', 'opt'), path: '/inventory/item-1/estimate/answer', method: 'POST', body: { option_id: 'opt' } },
     {
       name: 'item activity default',
       call: () => api.getItemActivity('item-1'),
@@ -278,7 +279,7 @@ describe('API endpoint contracts', () => {
       method: 'POST',
       body: { reason: null },
     },
-    { name: 'dashboard', call: () => api.getDashboard(), path: '/dashboard' },
+    { name: 'dashboard', call: () => api.getDashboard(), path: `/dashboard?${api.ownClock()}` },
     {
       name: 'create invoice',
       call: () => api.createInvoice({ customer_name: 'Sam', items: [] }),
@@ -306,8 +307,8 @@ describe('API endpoint contracts', () => {
     { name: 'subscription checkout', call: () => onWeb(() => api.createSubscriptionCheckout('partner')), path: '/subscriptions/checkout', method: 'POST', body: { plan: 'partner' } },
     { name: 'billing portal', call: () => onWeb(() => api.createBillingPortal()), path: '/subscriptions/portal', method: 'POST' },
     { name: 'support request', call: () => api.submitSupportRequest('Help', 'Something broke'), path: '/support', method: 'POST', body: { subject: 'Help', message: 'Something broke' } },
-    { name: 'advanced analytics default', call: () => api.getAdvancedAnalytics(), path: '/dashboard/advanced?days=30' },
-    { name: 'advanced analytics range', call: () => api.getAdvancedAnalytics(90), path: '/dashboard/advanced?days=90' },
+    { name: 'advanced analytics default', call: () => api.getAdvancedAnalytics(), path: `/dashboard/advanced?days=30&${api.ownClock()}` },
+    { name: 'advanced analytics range', call: () => api.getAdvancedAnalytics(90), path: `/dashboard/advanced?days=90&${api.ownClock()}` },
     { name: 'customers', call: () => api.listCustomers(), path: '/customers' },
     { name: 'customer search', call: () => api.listCustomers('kim'), path: '/customers?q=kim' },
     { name: 'customer', call: () => api.getCustomer('c-1'), path: '/customers/c-1' },
@@ -443,12 +444,17 @@ describe('API endpoint contracts', () => {
     { name: 'stockx remove ask', call: () => api.removeStockxAsk('l1'), path: '/integrations/stockx/listings/l1', method: 'DELETE' },
   ];
 
-  test.each(cases)('$name sends the expected request', async ({ call, path, method, body }) => {
+  test.each(cases)('$name sends the expected request', async ({ name, call, path, method, body }) => {
     await call();
     const { url, options } = lastRequest(fetchMock as unknown as jest.Mock);
     expectPath(url, path);
     expect(options.method ?? 'GET').toBe(method ?? 'GET');
-    if (body !== undefined) expect(JSON.parse(options.body as string)).toEqual(body);
+    if (body !== undefined) {
+      const { client_request_id: request, ...sent } = JSON.parse(options.body as string);
+      // New items and stock edits carry an id, so a repeat after a lost reply counts once.
+      if (name === 'create item' || name === 'update item') expect(request).toEqual(expect.any(String));
+      expect(request && !('client_request_id' in (body as object)) ? sent : JSON.parse(options.body as string)).toEqual(body);
+    }
   });
 
   it('builds the xlsx export URL', () => {
@@ -562,13 +568,14 @@ describe('API endpoint contracts', () => {
     expectPath(calls[4][0], '/inventory/imports/uploads/up-1/preview');
   });
 
-  it('polls a background Excel preview, reporting photo progress, until it is ready', async () => {
+  it('resumes polling an Excel preview after a dropped connection and reports photo progress', async () => {
     fetchMock.mockReset();
     fetchMock
       .mockResolvedValueOnce(response({ upload_id: 'up-3', chunk_bytes: 10 }, 201))
       .mockResolvedValueOnce(response({ received: 1 }))
       .mockResolvedValueOnce(response({ job_id: 'job-3', status: 'pending' }, 202))
       .mockResolvedValueOnce(response({ id: 'job-3', status: 'pending', progress: { done: 0, total: 0 } }))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
       .mockResolvedValueOnce(response({ id: 'job-3', status: 'pending', progress: { done: 50, total: 80 } }))
       .mockResolvedValueOnce(response({ id: 'job-3', status: 'pending', progress: null }))
       .mockResolvedValueOnce(response({ id: 'job-3', status: 'previewed' }))
@@ -582,7 +589,44 @@ describe('API endpoint contracts', () => {
     expect(photos).toEqual([[0, 0], [50, 80]]);
     const calls = fetchMock.mock.calls as Array<[string, RequestInit]>;
     expectPath(calls[3][0], '/inventory/imports/job-3');
-    expectPath(calls[7][0], '/inventory/imports/job-3/preview');
+    expectPath(calls[5][0], '/inventory/imports/job-3');
+    expectPath(calls[8][0], '/inventory/imports/job-3/preview');
+  });
+
+  it('starts one link preview and keeps polling the same job through transient network failures', async () => {
+    const url = 'https://example.com/stock.xlsx';
+    const preview = { job_id: 'sheet', status: 'previewed', rows: [{ row_number: 2 }] };
+    fetchMock
+      .mockResolvedValueOnce(response({ job_id: 'sheet', status: 'pending' }, 202))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce(response({ id: 'sheet', status: 'pending', progress: { done: 2, total: 5 } }))
+      .mockResolvedValueOnce(response({ id: 'sheet', status: 'previewed' }))
+      .mockResolvedValueOnce(response(preview));
+    const photos = jest.fn();
+    await expect(api.previewInventoryImportFromLink(url, photos, 0)).resolves.toEqual(preview);
+    expect(photos).toHaveBeenCalledWith(2, 5);
+    const calls = fetchMock.mock.calls as Array<[string, RequestInit]>;
+    expectPath(calls[0][0], '/inventory/imports/link');
+    expect(calls[0][1].method).toBe('POST');
+    expect(JSON.parse(calls[0][1].body as string)).toEqual({ url });
+    expect(calls).toHaveLength(6);
+    for (const [path, options] of calls.slice(1, 5)) {
+      expectPath(path, '/inventory/imports/sheet');
+      expect(options.method ?? 'GET').toBe('GET');
+    }
+    expectPath(calls[5][0], '/inventory/imports/sheet/preview');
+    expect(calls[5][1].method ?? 'GET').toBe('GET');
+  });
+
+  it('gives up after repeated connection failures and never retries a rejected poll', async () => {
+    for (let i = 0; i < 9; i++) fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(api.waitForImportPreview('j', undefined, 0)).rejects.toThrow('Network request failed');
+    expect(fetchMock).toHaveBeenCalledTimes(9);
+
+    fetchMock.mockReset().mockResolvedValue(response({ detail: 'Unknown import' }, 404));
+    await expect(api.waitForImportPreview('j', undefined, 0)).rejects.toThrow('Unknown import');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('surfaces a failed background preview with the server reason', async () => {
@@ -613,9 +657,9 @@ describe('API endpoint contracts', () => {
     expect((request.options.headers as Record<string, string>)['Content-Type']).toBeUndefined();
   });
 
-  it('does not retry dry-run imports or non-gateway errors', async () => {
+  it('does not retry a rejected spreadsheet link', async () => {
     fetchMock.mockResolvedValue(response({ detail: 'bad link' }, 400));
-    await expect(api.importInventoryFromLink('https://example.com/test.csv', true)).rejects.toMatchObject({
+    await expect(api.previewInventoryImportFromLink('https://example.com/test.csv', undefined, 0)).rejects.toMatchObject({
       status: 400,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);

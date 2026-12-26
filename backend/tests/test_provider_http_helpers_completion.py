@@ -16,6 +16,7 @@ from app.security.token_encryption import decrypt_token, encrypt_token
 from app.services import lightspeed as lightspeed_module
 from app.services import square as square_module
 from app.services import clover as clover_module
+from app.services.inventory import ShopError
 from app.services.lightspeed import LightspeedService
 from app.services.square import SquareService
 from app.services.clover import CloverService
@@ -157,7 +158,8 @@ async def test_lightspeed_pagination_handles_dict_rate_limit_and_error(monkeypat
     assert sleeps == [60, lightspeed_module._RATE_LIMIT_SLEEP]
 
     FakeAsyncClient.responses = [FakeResponse(500, text="down")]
-    assert await configured_lightspeed()._get_all_pages("token", "https://api/items", "Item") == []
+    with pytest.raises(ShopError):
+        await configured_lightspeed()._get_all_pages("token", "https://api/items", "Item")
 
 
 def test_lightspeed_token_upsert_and_transaction_update(db, test_user):
@@ -249,7 +251,8 @@ async def test_square_catalog_pagination_and_error(monkeypatch):
     assert await service._fetch_catalog("token") == [{"id": "1"}, {"id": "2"}]
     assert FakeAsyncClient.calls[1][2]["params"]["cursor"] == "next"
     FakeAsyncClient.responses = [FakeResponse(500, text="down")]
-    assert await service._fetch_catalog("token") == []
+    with pytest.raises(ShopError):
+        await service._fetch_catalog("token")
 
 
 @pytest.mark.asyncio
@@ -267,14 +270,15 @@ async def test_clover_item_pagination_and_error(monkeypatch):
     assert service._auth_headers("token")["Authorization"] == "Bearer token"
 
     FakeAsyncClient.responses = [FakeResponse(500, text="down")]
-    assert await service._fetch_items("token", "merchant") == []
+    with pytest.raises(ShopError):
+        await service._fetch_items("token", "merchant")
 
 
 def test_clover_helper_edge_values():
     service = CloverService()
     assert service._safe_price("bad") is None
-    assert service._extract_qty({}) == 0
-    assert service._extract_qty({"itemStock": {"quantity": "bad"}}) == 0
+    assert service._extract_qty({}) is None
+    assert service._extract_qty({"itemStock": {"quantity": "bad"}}) is None
     assert service._extract_qty({"itemStock": {"quantity": "4.9"}}) == 4
     assert service._extract_category({}) is None
     assert service._extract_category({"categories": {"elements": []}}) is None
@@ -335,10 +339,11 @@ async def test_square_inventory_counts_filters_sums_and_handles_errors(monkeypat
         FakeResponse(payload={"counts": [{"state": "IN_STOCK", "catalog_object_id": "a", "quantity": "3"}]}),
     ]
     result = await service._fetch_inventory_counts("token", ["a", "b"], "loc")
-    assert result == {"a": 5, "b": 0}
+    assert result == {"a": 5}
     assert FakeAsyncClient.calls[0][2]["json"]["location_ids"] == ["loc"]
     FakeAsyncClient.responses = [FakeResponse(500, text="down")]
-    assert await service._fetch_inventory_counts("token", ["a"], None) == {}
+    with pytest.raises(ShopError):
+        await service._fetch_inventory_counts("token", ["a"], None)
 
 
 @pytest.mark.asyncio
@@ -355,7 +360,8 @@ async def test_square_payment_pagination_and_error(monkeypatch):
     assert FakeAsyncClient.calls[0][2]["params"]["location_id"] == "loc"
     assert FakeAsyncClient.calls[1][2]["params"]["cursor"] == "next"
     FakeAsyncClient.responses = [FakeResponse(500, text="down")]
-    assert await SquareService._fetch_payments("token") == []
+    with pytest.raises(ShopError):
+        await SquareService._fetch_payments("token")
 
 
 def test_square_credential_headers_price_and_bad_payment_date(db, test_user):
@@ -377,7 +383,7 @@ def test_square_credential_headers_price_and_bad_payment_date(db, test_user):
 
 
 @pytest.mark.asyncio
-async def test_square_sync_tolerates_payment_row_and_fetch_failures(monkeypatch, db, test_user):
+async def test_square_sync_tolerates_a_bad_payment_row_but_not_a_failed_fetch(monkeypatch, db, test_user):
     service = SquareService()
     service.store_credential(db, user_id=test_user.id, access_token="token")
     run = ProviderSyncRun(provider="square", user_id=test_user.id, status="running")
@@ -414,5 +420,5 @@ async def test_square_sync_tolerates_payment_row_and_fetch_failures(monkeypatch,
         raise RuntimeError("payments offline")
 
     monkeypatch.setattr(service, "_fetch_payments", failed_payments)
-    result = await service._do_sync(db, test_user.id, run)
-    assert result.errors_count == 0
+    with pytest.raises(RuntimeError):
+        await service._do_sync(db, test_user.id, run)

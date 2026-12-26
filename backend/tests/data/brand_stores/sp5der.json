@@ -1,0 +1,130 @@
+[
+  {
+    "title": "OG WEB SEAGULL HOODIE",
+    "handle": "yellow-sp5der-x-evisu-og-web-seagull-hoodie",
+    "vendor": "SP5DER",
+    "product_type": "Sweat Tops",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Yellow"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 61140231487774,
+        "price": "245.00",
+        "compare_at_price": null,
+        "title": "Yellow / S",
+        "option1": "Yellow",
+        "option2": "S",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0153/0219/7334/files/HOODIEYELLOWS1.jpg?v=1796325053"
+      }
+    ]
+  },
+  {
+    "title": "OG WEB SEAGULL HOODIE",
+    "handle": "black-sp5der-x-evisu-og-web-seagull-hoodie",
+    "vendor": "SP5DER",
+    "product_type": "Sweat Tops",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Black"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 61140231323934,
+        "price": "245.00",
+        "compare_at_price": null,
+        "title": "Black / S",
+        "option1": "Black",
+        "option2": "S",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0153/0219/7334/files/BLACKHOODIES1.jpg?v=1796325091"
+      }
+    ]
+  },
+  {
+    "title": "OG WEB PAINTED DAICOCK JEAN",
+    "handle": "multi-sp5der-x-evisu-og-web-painted-daicock-jean",
+    "vendor": "SP5DER",
+    "product_type": "Jeans",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Multi"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "28",
+          "30",
+          "32",
+          "34",
+          "36",
+          "38",
+          "40"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 61140232110366,
+        "price": "425.00",
+        "compare_at_price": null,
+        "title": "Multi / 28",
+        "option1": "Multi",
+        "option2": "28",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0153/0219/7334/files/DENIMWHITEPAINT-RED-M-S7.jpg?v=1796324993"
+      }
+    ]
+  }
+]

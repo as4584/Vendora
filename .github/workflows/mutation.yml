@@ -73,7 +73,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://vendora:vendora@localhost:5433/vendora_test
       TEST_DATABASE_URL: postgresql://vendora:vendora@localhost:5433/vendora_test
-      SECRET_KEY: ci-test-secret-key
+      SECRET_KEY: ci-test-secret-key-only-for-automated-tests
       ENVIRONMENT: testing
     steps:
       - uses: actions/checkout@v7

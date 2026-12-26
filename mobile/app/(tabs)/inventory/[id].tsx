@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  Image,
+  Image, Pressable,
   Platform,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { PriceSources } from "../../../components/PriceSources";
+import { WhichOneIsIt, EditHint } from "../../../components/WhichOneIsIt";
 import { itemProfit } from "../../../services/profit";
 import * as api from "../../../services/api";
 import { StockxItemCard } from "../../../components/Stockx";
@@ -25,10 +27,11 @@ import { Button, triggerHaptic } from "../../../components/Button";
 import { EbayCompsCard } from "../../../components/EbayCompsCard";
 import { ProUpsell, isProRequired } from "../../../components/ProUpsell";
 import { COLORS, SPACING } from "../../../theme/tokens";
-import { formatCompactDate, formatCurrency, resolveQty, resolvedPhoto, sizeBreakdown, SOURCE_LABELS, STATUS_LABELS } from "../../../utils/inventory";
+import { estimateRange, formatCompactDate, formatCurrency, pricingKey, resolveQty, resolvedPhoto, sizeBreakdown, SOURCE_LABELS, STATUS_LABELS } from "../../../utils/inventory";
 import { errorMessage } from "../../../services/errors";
 import { LinkedBarcodes } from "../../../components/LinkedBarcodes";
 import { ResqloCode } from "../../../components/ResqloCode";
+import { StockHistory } from "../../../components/StockHistory";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   in_stock: ["listed", "sold"],
@@ -49,18 +52,19 @@ export default function ItemDetailScreen() {
   const [activity, setActivity] = useState<api.InventoryActivityEntry[]>([]);
   const [transactions, setTransactions] = useState<api.Transaction[]>([]);
   const [invoices, setInvoices] = useState<api.InvoiceData[]>([]);
-  const [loading, setLoading] = useState(() => !item);
+  const [loading, setLoading] = useState(true);
+  const generation = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState<"front" | "back">("front");
   const [photoUploading, setPhotoUploading] = useState(false);
-  const [market, setMarket] = useState<api.MarketPriceResult | null>(null);
-  const [suggestion, setSuggestion] = useState<api.PricingSuggestion | null>(null);
-  const [pricingLocked, setPricingLocked] = useState(false);
-  const [pricingLoading, setPricingLoading] = useState(false);
+  const [dismissedId, setDismissedId] = useState<string>();
+  const [savingPrice, setSavingPrice] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [refunding, setRefunding] = useState<string | null>(null);
 
   const loadItem = useCallback(async () => {
+    const request = ++generation.current;
+    setLoading(true);
     setLoadError(null);
     if (!id) {
       setLoadError("This item link is missing an inventory ID.");
@@ -69,28 +73,33 @@ export default function ItemDetailScreen() {
     }
     try {
       const nextItem = await api.getItem(id);
+      if (request !== generation.current) return;
       setItem(nextItem);
+      setLoading(false);
 
       const [nextActivity, nextTransactions, nextInvoices] = await Promise.allSettled([
         api.getItemActivity(nextItem.id),
         api.listTransactions({ itemId: nextItem.id, perPage: 10 }),
         api.listInvoices({ inventoryItemId: nextItem.id, perPage: 10 }),
       ]);
+      if (request !== generation.current) return;
       if (nextActivity.status === "fulfilled") setActivity(nextActivity.value);
       if (nextTransactions.status === "fulfilled") setTransactions(nextTransactions.value.items);
       if (nextInvoices.status === "fulfilled") setInvoices(nextInvoices.value.items);
     } catch (err) {
+      if (request !== generation.current) return;
       setLoadError(errorMessage(err, "Could not load this item."));
-    } finally {
       setLoading(false);
     }
   }, [id]);
 
-  useEffect(() => {
-    // Fetch-on-mount: loadItem's state updates are the point of the effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  useFocusEffect(useCallback(() => {
     void loadItem();
-  }, [loadItem]);
+    return () => {
+      generation.current++;
+      setLoading(true);
+    };
+  }, [loadItem]));
 
   const uploadPhoto = async (side: "front" | "back", uri: string) => {
     setPhotoUploading(true);
@@ -100,7 +109,8 @@ export default function ItemDetailScreen() {
         side === "front" ? uri : undefined,
         side === "back" ? uri : undefined
       );
-      setItem(updated);
+      // Without signal it waits on this phone: show it anyway.
+      setItem(updated ?? { ...item!, [side === "front" ? "photo_front_url" : "photo_back_url"]: uri });
     } catch (err) {
       Alert.alert("Upload failed", errorMessage(err, "Could not update the item photo."));
     } finally {
@@ -161,7 +171,7 @@ export default function ItemDetailScreen() {
   };
 
   const handleDelete = async () => {
-    Alert.alert("Delete item", "This will soft-delete the item from active inventory.", [
+    Alert.alert("Delete item", "It leaves your inventory. You can bring it back for 30 days from More, Recently deleted.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -176,21 +186,6 @@ export default function ItemDetailScreen() {
         },
       },
     ]);
-  };
-
-  const loadMarketPricing = async () => {
-    setPricingLoading(true);
-    try {
-      const [nextMarket, nextSuggestion] = await Promise.all([
-        api.getMarketPrice(item!.name, item!.upc || undefined),
-        api.getPricingSuggestion(item!.id).catch((err: any) => {
-          if (isProRequired(err)) { setPricingLocked(true); return null; }
-          throw err;
-        }),
-      ]);
-      setMarket(nextMarket); setSuggestion(nextSuggestion);
-    } catch (err) { Alert.alert("Market pricing unavailable", errorMessage(err, "Could not compare current pricing.")); }
-    finally { setPricingLoading(false); }
   };
 
   const publishToLightspeed = async () => {
@@ -224,7 +219,22 @@ export default function ItemDetailScreen() {
     );
   }
 
+  const productKey = pricingKey(item);
   const qty = resolveQty(item);
+  const canEstimate = !loading && !loadError && item.id === id && item.expected_sell_price == null;
+  const ask = canEstimate && !!item.estimate_options?.length;
+  const estimate = canEstimate && !ask ? item.estimate : null;
+  const question = (
+    <WhichOneIsIt key={item.id} item={item} onBusy={setSavingPrice}
+      onStale={() => {
+        setItem({ ...item, estimate: null, estimate_options: null });
+        void loadItem();
+      }}
+      onAnswer={(updated, dismissed) => {
+        setItem(updated);
+        setDismissedId(dismissed ? item.id : undefined);
+      }} />
+  );
   const frontPhoto = resolvedPhoto(item, "front");
   const backPhoto = resolvedPhoto(item, "back");
   const currentPhoto = activePhoto === "front" ? frontPhoto : backPhoto;
@@ -280,11 +290,15 @@ export default function ItemDetailScreen() {
       {(() => {
         const p = itemProfit(item, transactions);
         const sold = p.kind === "realized";
+        // Unknown is a dash, never $0: a missing price is not a price of nothing.
+        const noCost = !sold && item.buy_price == null;
+        const noProfit = !sold && (noCost || item.expected_sell_price == null);
+        if (noCost && item.expected_sell_price == null) return null; // four dashes say nothing
         return (
           <Card>
             <View style={styles.metricStrip} testID="item-profit">
               <View style={styles.metricCell}>
-                <Text style={styles.metricCellValue}>{`$${p.cost.toFixed(0)}`}</Text>
+                <Text style={styles.metricCellValue}>{noCost ? "—" : `$${p.cost.toFixed(0)}`}</Text>
                 <Text style={styles.metricCellLabel}>Cost</Text>
               </View>
               <View style={styles.metricCellDivider} />
@@ -294,8 +308,8 @@ export default function ItemDetailScreen() {
               </View>
               <View style={styles.metricCellDivider} />
               <View style={styles.metricCell}>
-                <Text style={[styles.metricCellValue, { color: p.profit >= 0 ? COLORS.success : COLORS.danger }]}>
-                  {`${p.profit >= 0 ? "+" : "-"}$${Math.abs(p.profit).toFixed(0)}`}
+                <Text style={[styles.metricCellValue, { color: noProfit ? COLORS.textMuted : p.profit >= 0 ? COLORS.success : COLORS.danger }]}>
+                  {noProfit ? "—" : `${p.profit >= 0 ? "+" : "-"}$${Math.abs(p.profit).toFixed(0)}`}
                 </Text>
                 <Text style={styles.metricCellLabel}>{sold ? "Profit" : "Est. profit"}</Text>
               </View>
@@ -310,7 +324,31 @@ export default function ItemDetailScreen() {
         );
       })()}
 
+      {ask && question}
+      {(item.estimate_hint || dismissedId === item.id) && !ask && !estimate && item.expected_sell_price == null && <EditHint id={item.id} text={item.estimate_hint} />}
       <Card>
+        {estimate && (
+          <View style={{ gap: SPACING.sm, marginBottom: SPACING.md }}>
+            {question}
+            <Text style={styles.summaryValue}>{estimateRange(estimate)}</Text>
+            <Text style={styles.summaryLabel}>{estimate.source_name || (estimate.kind === "market" ? "Market prices" : estimate.kind === "store" ? `What ${estimate.listing_count} stores charge for a new one` : `From ${estimate.listing_count} eBay ${estimate.kind === "sold" ? "sold" : "asking"} prices`)}</Text>
+            <PriceSources sources={estimate.sources} />
+            <Button
+              label={`Use ${formatCurrency(estimate.value).replace(/\.00$/, "")} as my price`}
+              disabled={savingPrice}
+              onPress={async () => {
+                setSavingPrice(true);
+                try {
+                  setItem(await api.updateItem(item.id, { expected_sell_price: estimate.value }));
+                } catch (err) {
+                  Alert.alert("Could not save price", errorMessage(err, "Try again."));
+                } finally {
+                  setSavingPrice(false);
+                }
+              }}
+            />
+          </View>
+        )}
         <SectionLabel>Stock summary</SectionLabel>
         <View style={styles.summaryGrid}>
           <View style={styles.summaryBlock}>
@@ -337,23 +375,40 @@ export default function ItemDetailScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.detailLine}>Sizes: {sizeBreakdown(item)}</Text>
+        {!!sizeBreakdown(item) && <Text style={styles.detailLine}>Sizes: {sizeBreakdown(item)}</Text>}
         <Text style={styles.detailLine}>Buy {formatCurrency(item.buy_price)} • Last updated {formatCompactDate(item.updated_at)}</Text>
       </Card>
 
-      {variants.length > 0 ? (
-        <Card>
-          <SectionLabel>Sizes</SectionLabel>
-          <View style={styles.variantGrid}>
-            {variants.map((variant: any) => (
-              <View key={`${variant.size}-${variant.quantity}`} style={styles.variantCard}>
-                <Text style={styles.variantSize}>{variant.size}</Text>
-                <Text style={styles.variantQty}>{variant.quantity}</Text>
-              </View>
-            ))}
+      <Card>
+        <SectionLabel>{variants.length ? "Sizes in stock" : "Stock"}</SectionLabel>
+        {!!item.custom_attributes?.check_sizes && (
+          <Pressable accessibilityRole="button" style={styles.checkSizes} onPress={() => push(`/inventory/edit?id=${item.id}`)}>
+            <Icon name="alert-circle" size={22} color={COLORS.warning} />
+            <Text style={styles.checkSizesText}>One sold in another app and we don&apos;t know which size. Tap to check the sizes.</Text>
+          </Pressable>
+        )}
+        <View style={styles.variantGrid}>
+          {(variants.length ? variants : [{ size: item.size || "In stock", quantity: qty }]).map((variant: any, index: number) => (
+            <View key={`${variant.size}-${index}`} style={[styles.variantCard, !variant.quantity && { opacity: 0.45 }]}>
+              <Text style={styles.variantSize}>{variant.size}</Text>
+              <Text style={styles.variantQty}>{variant.quantity || "Sold out"}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button testID="add-stock" label="Add inventory" leadingIcon="add" fullWidth
+              onPress={() => push({ pathname: "/inventory/restock", params: { id: item.id } })} />
           </View>
-        </Card>
-      ) : null}
+          <View style={{ flex: 1 }}>
+            <Button testID="print-item-label" label="Print label" variant="secondary" leadingIcon="print-outline" fullWidth
+              onPress={() => push({ pathname: "/inventory/label", params: { id: item.id } })} />
+          </View>
+        </View>
+        <Button testID="item-units" label={item.track_units ? "See every single one" : "Number every single one"} variant="ghost" leadingIcon="finger-print-outline"
+          style={{ marginTop: SPACING.sm }} onPress={() => push({ pathname: "/inventory/units", params: { id: item.id } })} />
+      </Card>
+      <StockHistory key={`history-${item.id}`} itemId={item.id} version={item.updated_at} onChanged={() => void loadItem()} />
 
       <Card>
         <SectionLabel>Details</SectionLabel>
@@ -361,7 +416,7 @@ export default function ItemDetailScreen() {
         <DetailRow label="Vendor" value={item.vendor_name || "Unassigned"} />
         <DetailRow label="Condition" value={item.condition || "Unknown"} />
         <DetailRow label="Color" value={item.color || "Not set"} />
-        <DetailRow label="UPC" value={item.upc || "Not set"} copy={!!item.upc} />
+        <DetailRow label="Barcode (UPC)" value={item.upc || "Not set"} copy={!!item.upc} />
         <DetailRow label="Notes" value={item.notes || "No notes"} />
       </Card>
 
@@ -399,25 +454,10 @@ export default function ItemDetailScreen() {
         )}
       </Card>
 
-      <Card>
-        <SectionLabel>Market Pricing</SectionLabel>
-        <Text style={styles.emptyText}>Compare external listings and your own sold history before changing the asking price.</Text>
-        {suggestion ? <View style={styles.marketSummary}><Text style={styles.marketPrice}>{suggestion.suggested_price == null ? "More sales data needed" : formatCurrency(suggestion.suggested_price)}</Text><Pill label={`${suggestion.confidence.toUpperCase()} CONFIDENCE`} tone={suggestion.confidence === "high" ? "success" : "info"} /><Text style={styles.timelineMeta}>{suggestion.reason}</Text></View> : null}
-        {pricingLocked ? <ProUpsell testID="pricing-upsell" message="Get a suggested price from your own sales history and margins. Price suggestions are part of Pro." /> : null}
-        {market?.sources.map((source) => <View key={`${source.source}-${source.label}`} style={styles.detailRow}><Text style={styles.detailLabel}>{source.label}</Text><Text style={styles.detailValue}>{source.price == null ? "No match" : formatCurrency(source.price)}</Text></View>)}
-        <View style={[styles.actionRow, { marginTop: SPACING.sm }]}><ActionButton label={pricingLoading ? "Checking..." : "Check Market Price"} onPress={loadMarketPricing} disabled={pricingLoading} tone="secondary" compact /><ActionButton label={publishing ? "Publishing..." : "Publish to Lightspeed"} onPress={publishToLightspeed} disabled={publishing} tone="secondary" compact /></View>
-      </Card>
-      <StockxItemCard itemId={item.id} />
+      <MarketPricingCard key={productKey} item={item} publishing={publishing} publishToLightspeed={publishToLightspeed} />
+      <StockxItemCard key={`stockx-${productKey}`} itemId={item.id} />
 
-      <Button
-        testID="print-item-label"
-        label="Print price label"
-        variant="secondary"
-        leadingIcon="print-outline"
-        onPress={() => push({ pathname: "/inventory/labels", params: { ids: item.id } })}
-      />
-
-      <EbayCompsCard itemId={item.id} />
+      <EbayCompsCard key={`ebay-${productKey}`} itemId={item.id} />
 
       <EbayListingCard item={item} available={qty} onChanged={() => void loadItem()} />
 
@@ -470,6 +510,52 @@ export default function ItemDetailScreen() {
   );
 }
 
+function MarketPricingCard({ item, publishing, publishToLightspeed }: {
+  item: api.InventoryItem;
+  publishing: boolean;
+  publishToLightspeed: () => void;
+}) {
+  const [market, setMarket] = useState<api.MarketPriceResult | null>(null);
+  const [suggestion, setSuggestion] = useState<api.PricingSuggestion | null>(null);
+  const [pricingLocked, setPricingLocked] = useState(false);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const loadMarketPricing = async () => {
+    setPricingLoading(true);
+    try {
+      const [nextMarket, nextSuggestion] = await Promise.all([
+        api.getMarketPrice(item.name, item.upc || undefined),
+        api.getPricingSuggestion(item.id).catch((err: any) => {
+          if (isProRequired(err)) { setPricingLocked(true); return null; }
+          throw err;
+        }),
+      ]);
+      setMarket(nextMarket);
+      setSuggestion(nextSuggestion);
+    } catch (err) {
+      if (mounted.current) Alert.alert("Market pricing unavailable", errorMessage(err, "Could not compare current pricing."));
+    } finally {
+      setPricingLoading(false);
+    }
+  };
+
+  return (
+    <Card>
+      <SectionLabel>Market Pricing</SectionLabel>
+      <Text style={styles.emptyText}>Compare external listings and your own sold history before changing the asking price.</Text>
+      {suggestion ? <View style={styles.marketSummary}><Text style={styles.marketPrice}>{suggestion.suggested_price == null ? "More sales data needed" : formatCurrency(suggestion.suggested_price)}</Text><Pill label={`${suggestion.confidence.toUpperCase()} CONFIDENCE`} tone={suggestion.confidence === "high" ? "success" : "info"} /><Text style={styles.timelineMeta}>{suggestion.reason}</Text></View> : null}
+      {pricingLocked ? <ProUpsell testID="pricing-upsell" message="Get a suggested price from your own sales history and margins. Price suggestions are part of Pro." /> : null}
+      {market?.sources.map((source) => <View key={`${source.source}-${source.label}`} style={styles.detailRow}><Text style={styles.detailLabel}>{source.label}</Text><Text style={styles.detailValue}>{source.price == null ? "No match" : formatCurrency(source.price)}</Text></View>)}
+      <View style={[styles.actionRow, { marginTop: SPACING.sm }]}><ActionButton label={pricingLoading ? "Checking..." : "Check Market Price"} onPress={loadMarketPricing} disabled={pricingLoading} tone="secondary" compact /><ActionButton label={publishing ? "Publishing..." : "Publish to Lightspeed"} onPress={publishToLightspeed} disabled={publishing} tone="secondary" compact /></View>
+    </Card>
+  );
+}
+
 function DetailRow({ label, value, copy = false }: { label: string; value: string; copy?: boolean }) {
   const [copied, setCopied] = useState(false);
   if (!copy) {
@@ -492,7 +578,7 @@ function DetailRow({ label, value, copy = false }: { label: string; value: strin
   };
   return (
     <TouchableOpacity
-      testID={`copy-${label.toLowerCase()}`}
+      testID={`copy-${label === "SKU" ? "sku" : "upc"}`}
       accessibilityRole="button"
       accessibilityLabel={`${label} ${value}. Copy`}
       accessibilityHint="Copies to the clipboard"
@@ -558,6 +644,8 @@ const styles = StyleSheet.create({
   summaryValue: { color: COLORS.text, fontSize: 18, fontWeight: "600", marginTop: 6 },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs, marginBottom: SPACING.sm },
   detailLine: { color: COLORS.textMuted, fontSize: 13, lineHeight: 20 },
+  checkSizes: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: 48, marginBottom: SPACING.sm },
+  checkSizesText: { color: COLORS.text, fontSize: 14, lineHeight: 20, flex: 1 },
   variantGrid: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   variantCard: {
     minWidth: 82,

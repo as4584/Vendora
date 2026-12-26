@@ -1,0 +1,46 @@
+[
+  {
+    "title": "Black Uniform Sweatpants",
+    "handle": "hs01sw06-blk-black-uniform-sweatpants",
+    "vendor": "Hellstar",
+    "product_type": "Sweatpants",
+    "options": [
+      {
+        "name": "Color",
+        "position": 1,
+        "values": [
+          "Black"
+        ]
+      },
+      {
+        "name": "Size",
+        "position": 2,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "XXXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 57642960584868,
+        "price": "200.00",
+        "compare_at_price": "0.00",
+        "title": "Black / XS",
+        "option1": "Black",
+        "option2": "XS",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0519/5100/9956/files/2026.12.10.Hellstar11157.png?v=1797531742"
+      }
+    ]
+  }
+]

@@ -6,7 +6,7 @@ import { captureSession, replaceSession } from "../services/session";
 import { flushOutbox, getSyncState } from "../services/offline";
 import {
   createLocation, createLocationGrid, deleteLocation, generateIdentifiers, getLocation, getScanIndex, keepScanIndexFresh,
-  listLocations, locationLabelsUrl, lookupScan, productLabelsUrl, recordCount, recordMovement, refreshScanIndex,
+  listLocations, locationLabelsUrl, lookupScan, recordCount, recordMovement, refreshScanIndex,
 } from "../services/scanInventory";
 
 let mockOnline = true;
@@ -128,9 +128,7 @@ test("stays fresh on launch, reconnect, return to the app and after changes made
   jest.restoreAllMocks();
 });
 
-test("label links ask for the scannable label, not the price tag", () => {
-  const product = new URL(productLabelsUrl(["x", "y"], "large", true));
-  expect(Object.fromEntries(product.searchParams)).toEqual({ ids: "x,y", layout: "large", per_unit: "true", style: "inventory" });
+test("shelf label links", () => {
   expect(new URL(locationLabelsUrl(["a"], "sheet")).pathname).toMatch(/\/inventory\/locations\/labels\.pdf$/);
 });
 

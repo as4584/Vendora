@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+// The backend's own Python where there is one (this PC), else the one on PATH (CI).
+const venv = ['Scripts/python.exe', 'bin/python'].map((p) => path.resolve(__dirname, '../backend/.venv', p)).find(existsSync);
 
 const localExecutablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
 const launchOptions = localExecutablePath ? { executablePath: localExecutablePath } : undefined;
@@ -23,13 +28,23 @@ export default defineConfig({
     },
     {
       name: 'iPhone SE',
+      testIgnore: '**/visual/**', // the layout tests go through every size themselves
       use: { ...devices['iPhone SE'], defaultBrowserType: 'chromium', launchOptions },
     },
   ],
-  webServer: {
-    command: 'npx serve dist-web -p 3001 --no-clipboard',
-    port: 3001,
-    timeout: 30_000,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'npx serve dist-web -p 3001 --no-clipboard',
+      port: 3001,
+      timeout: 30_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `"${venv ?? 'python'}" -m uvicorn scripts.reset_page:app --port 18765`,
+      cwd: path.resolve(__dirname, '../backend'),
+      port: 18765,
+      timeout: 30_000,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

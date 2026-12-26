@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { useLocalSearchParams } from "expo-router";
 
 import { Card, HeaderTitle, Pill, SectionLabel } from "../../components/ui";
+import { ItemThumb } from "../../components/ItemThumb";
 import * as api from "../../services/api";
 import { COLORS, SPACING } from "../../theme/tokens";
 import { formatCurrency } from "../../utils/inventory";
@@ -18,7 +19,7 @@ export default function SellerProfileScreen() {
     <HeaderTitle title={profile.seller.business_name} subtitle={profile.seller.member_since ? `Resqlo seller since ${new Date(profile.seller.member_since).getFullYear()}` : "Resqlo seller"} right={profile.seller.verified ? <Pill label="Verified" tone="success" /> : undefined} />
     <Card><SectionLabel>Seller activity</SectionLabel><View style={styles.stats}><Stat value={profile.stats.items_sold} label="Items sold" /><Stat value={profile.stats.total_transactions} label="Transactions" /><Stat value={profile.stats.total_items} label="Items managed" /></View></Card>
     <SectionLabel>Available listings</SectionLabel>
-    {profile.listings.length ? profile.listings.map((listing) => <Card key={listing.id} style={styles.listing}><View style={styles.row}><Text style={styles.name}>{listing.name}</Text><Text style={styles.price}>{listing.price ? formatCurrency(listing.price) : "Ask seller"}</Text></View><Text style={styles.meta}>{[listing.category, listing.size, listing.color, listing.condition].filter(Boolean).join(" · ") || "Listing details available from seller"}</Text><Pill label={listing.status.replace("_", " ").toUpperCase()} tone="info" /></Card>) : <Card><Text style={styles.meta}>No public listings right now.</Text></Card>}
+    {profile.listings.length ? profile.listings.map((listing) => <Card key={listing.id} style={styles.listing}><View style={styles.row}><ItemThumb item={listing} size={56} /><Text numberOfLines={2} style={styles.name}>{listing.name}</Text><Text style={styles.price}>{listing.price ? formatCurrency(listing.price) : "Ask seller"}</Text></View><Text style={styles.meta}>{[listing.category, listing.size, listing.color, listing.condition].filter(Boolean).join(" · ") || "Listing details available from seller"}</Text><Pill label={listing.status.replace("_", " ").toUpperCase()} tone="info" /></Card>) : <Card><Text style={styles.meta}>No public listings right now.</Text></Card>}
     <Text style={styles.disclaimer}>{profile.disclaimer}</Text>
   </ScrollView>;
 }
