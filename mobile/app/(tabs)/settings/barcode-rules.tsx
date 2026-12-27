@@ -211,7 +211,7 @@ export default function BarcodeRulesScreen() {
       <Text style={styles.intro}>
         Every store prints its own tags. Rules tell the scanner what your codes mean: trim a store prefix, keep the
         part that is your SKU, then find the item. Rules run top to bottom; the first one that finds an item wins.
-        Scans that match no rule are still checked as UPC, SKU and linked barcodes.
+        If no rule matches, we still check the product barcode (UPC), item code (SKU) and linked barcodes.
       </Text>
 
       <Card>

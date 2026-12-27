@@ -1,3 +1,4 @@
+import { useWorkMode } from "../../../services/workMode";
 /**
  * Aging stock — items that have sat unsold the longest, with one-tap price
  * drops (10/15/20%) for one item or all of them. Drops never go below cost
@@ -7,6 +8,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as api from "../../../services/api";
+import { ItemThumb } from "../../../components/ItemThumb";
 import { ActionButton, Card } from "../../../components/ui";
 import { errorMessage } from "../../../services/errors";
 import { markdownPrice } from "../../../utils/aging";
@@ -15,6 +17,7 @@ import { COLORS, SPACING } from "../../../theme/tokens";
 const DROPS = [10, 15, 20];
 
 export default function AgingScreen() {
+  const { words } = useWorkMode().mode;
   const router = useRouter();
   const [data, setData] = useState<api.AgingStock | null>(null);
   const [percent, setPercent] = useState(10);
@@ -24,9 +27,9 @@ export default function AgingScreen() {
     try {
       setData(await api.getAgingStock());
     } catch (err) {
-      Alert.alert("Couldn't load items", errorMessage(err, "Please try again."));
+      Alert.alert(`Couldn't load ${words.many}`, errorMessage(err, "Please try again."));
     }
-  }, []);
+  }, [words.many]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const drop = async (items: api.AgingStock["items"]) => {
@@ -34,7 +37,7 @@ export default function AgingScreen() {
       .map((i) => ({ id: i.id, price: markdownPrice(i.expected_sell_price, percent, i.buy_price) }))
       .filter((c): c is { id: string; price: string } => c.price !== null);
     if (!changes.length) {
-      Alert.alert("Nothing to drop", "These items have no list price, or are already at cost.");
+      Alert.alert("Nothing to drop", `These ${words.many} have no list price, or are already at cost.`);
       return;
     }
     setBusy(true);
@@ -44,7 +47,7 @@ export default function AgingScreen() {
         await api.updateItem(c.id, { expected_sell_price: c.price });
         done += 1;
       }
-      Alert.alert("Prices dropped", `${done} item${done === 1 ? "" : "s"} now ${percent}% lower.`);
+      Alert.alert("Prices dropped", `${done} ${done === 1 ? words.one : words.many} now ${percent}% lower.`);
     } catch (err) {
       Alert.alert("Some prices didn't change", `${done} updated before an error: ${errorMessage(err, "please try again.")}`);
     } finally {
@@ -69,7 +72,7 @@ export default function AgingScreen() {
           <Text style={styles.muted}>
             {data.count === 0
               ? `Nothing has sat more than ${data.days} days. Nice.`
-              : `${data.count} item${data.count === 1 ? " has" : "s have"} sat ${data.days}+ days. Drop the price to turn them into cash.`}
+              : `${data.count} ${data.count === 1 ? words.one + " has" : words.many + " have"} sat ${data.days}+ days. Drop the price to turn them into cash.`}
           </Text>
           {data.count > 0 ? (
             <>
@@ -90,6 +93,7 @@ export default function AgingScreen() {
         const next = markdownPrice(item.expected_sell_price, percent, item.buy_price);
         return (
           <Card style={styles.row}>
+            <ItemThumb item={item} size={56} />
             <View style={{ flex: 1 }}>
               <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
               <Text style={styles.muted}>

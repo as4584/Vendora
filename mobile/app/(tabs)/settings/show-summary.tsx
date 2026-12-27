@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Card, Icon, SectionLabel } from "../../../components/ui";
 import { Button, triggerHaptic } from "../../../components/Button";
 import * as api from "../../../services/api";
+import { shareText } from "../../../utils/device";
 import { COLORS, RADII, SPACING, TYPE } from "../../../theme/tokens";
 import { buildShowSummaryText, formatCents, paymentLabel, toSignedCents } from "../../../utils/checkout";
 import { errorMessage } from "../../../services/errors";
@@ -115,11 +116,7 @@ export default function ShowSummaryScreen() {
   const share = async () => {
     if (!data) return;
     const title = win === "show" && showStart ? `Show summary since ${timeLabel(showStart)}` : `Sales summary since ${timeLabel(data.since)}`;
-    try {
-      await Share.share({ message: buildShowSummaryText(data, title), title: "Show summary" });
-    } catch {
-      // Dismissed.
-    }
+    await shareText(buildShowSummaryText(data, title), "Show summary");
   };
 
   return (

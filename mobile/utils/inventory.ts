@@ -25,7 +25,10 @@ export function resolveQty(item: api.InventoryItem): number {
   return item.quantity ?? 0;
 }
 
-export function resolvedPhoto(item: api.InventoryItem, side: "front" | "back") {
+/** Anything with a photo; lists of other things carry only that. */
+export type Pictured = Partial<Pick<api.InventoryItem, "photo_front_url" | "photo_back_url" | "custom_attributes">>;
+
+export function resolvedPhoto(item: Pictured, side: "front" | "back") {
   if (side === "front") {
     return item.photo_front_url || item.custom_attributes?.photo_front || null;
   }
@@ -43,7 +46,21 @@ export function sizeBreakdown(item: api.InventoryItem): string {
   if (item.size) {
     return `${item.size}${item.quantity ? ` (${item.quantity})` : ""}`;
   }
-  return "No size data";
+  return "";
+}
+
+/** Prices follow the product, even when its inventory ID stays the same. */
+export function pricingKey(item: api.InventoryItem): string {
+  return JSON.stringify([
+    item.id, item.name, item.category, item.sku, item.upc, item.size, item.color, item.condition,
+    item.serial_number, item.custom_attributes?.brand, item.custom_attributes?.variants?.map((v: { size: string }) => v.size),
+  ]);
+}
+
+export function estimateRange(estimate: { low: string; high: string }) {
+  const dollars = (amount: string) => formatCurrency(amount).replace(/\.00$/, "");
+  if (Number(estimate.low) === Number(estimate.high)) return `Est. ${dollars(estimate.low)}`;
+  return `Est. ${dollars(estimate.low)} to ${dollars(estimate.high)}`;
 }
 
 export function formatCurrency(value?: string | number | null) {

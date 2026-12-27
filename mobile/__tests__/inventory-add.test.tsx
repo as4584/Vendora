@@ -39,6 +39,7 @@ jest.mock('expo-camera', () => {
 
 jest.mock('../services/api', () => ({
   createItem: jest.fn(),
+  getItem: jest.fn(),
   uploadItemPhotos: jest.fn(),
 }));
 
@@ -119,7 +120,52 @@ describe('add inventory screen', () => {
     mockAddParams = { upc: 'STORE-42' };
     try {
       const screen = render(<AddItemScreen />);
-      expect(screen.getByLabelText('UPC or Barcode').props.value).toBe('STORE-42');
+      expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('STORE-42');
+    } finally {
+      mockAddParams = {};
+    }
+  });
+
+  it('Save & Print opens the labels for exactly what was added', async () => {
+    mockedApi.createItem.mockResolvedValue({ id: 'new-1' } as any);
+    const screen = render(<AddItemScreen />);
+    enterRequired(screen);
+    fireEvent.changeText(screen.getByLabelText('Category'), 'sneakers');
+    fireEvent.changeText(screen.getByLabelText('New Size'), '9');
+    fireEvent.press(screen.getByLabelText('Add Size'));
+    fireEvent.changeText(screen.getByLabelText('New Size'), '10');
+    fireEvent.press(screen.getByLabelText('Add Size'));
+    fireEvent.press(screen.getByLabelText('Decrease quantity for 10'));
+    fireEvent.press(screen.getByText('Save & Print'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/inventory/label', params: { id: 'new-1', lines: JSON.stringify([['9', 1]]) },
+    }));
+    expect(alertSpy).not.toHaveBeenCalled();
+    screen.unmount();
+
+    mockReplace.mockClear();
+    const plain = render(<AddItemScreen />);
+    enterRequired(plain);
+    fireEvent.press(plain.getByLabelText('Increase quantity'));
+    fireEvent.press(plain.getByText('Save & Print'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/inventory/label', params: { id: 'new-1', lines: JSON.stringify([[null, 2]]) },
+    }));
+  });
+
+  it('another color of an item starts filled in from it', async () => {
+    mockAddParams = { like: 'old' };
+    mockedApi.getItem.mockResolvedValueOnce({ id: 'old', name: 'Harbor Runner', category: 'sneakers', condition: 'new',
+      buy_price: '90.00', expected_sell_price: '179.00', platform: null, vendor_name: null } as any);
+    try {
+      const screen = render(<AddItemScreen />);
+      await waitFor(() => expect(screen.getByLabelText('Item Name').props.value).toBe('Harbor Runner'));
+      expect(screen.getByLabelText('Expected Sell Price').props.value).toBe('179.00');
+      expect(screen.getByLabelText('Color').props.value).toBe('');
+      expect(screen.getByText('Same item, new color. Type the color and how many came in.')).toBeTruthy();
+      mockedApi.getItem.mockRejectedValueOnce(new Error('offline'));
+      mockAddParams = { like: 'gone' };
+      render(<AddItemScreen />);
     } finally {
       mockAddParams = {};
     }
@@ -127,7 +173,7 @@ describe('add inventory screen', () => {
 
   it('requires an item name before creating inventory', () => {
     const screen = render(<AddItemScreen />);
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     expect(alertSpy).toHaveBeenCalledWith('Required', 'Item name is required.');
     expect(mockedApi.createItem).not.toHaveBeenCalled();
   });
@@ -139,7 +185,7 @@ describe('add inventory screen', () => {
     enterRequired(screen, '  Jordan 1  ');
     fireEvent.changeText(screen.getByLabelText('Category'), 'electronics');
     fireEvent.press(screen.getByLabelText('Generate SKU'));
-    fireEvent.changeText(screen.getByLabelText('UPC or Barcode'), '012345');
+    fireEvent.changeText(screen.getByLabelText('Barcode (UPC)'), '012345');
     fireEvent.changeText(screen.getByLabelText('Size'), '10');
     fireEvent.changeText(screen.getByLabelText('Color'), 'red');
     fireEvent.changeText(screen.getByLabelText('Condition'), 'new');
@@ -150,7 +196,7 @@ describe('add inventory screen', () => {
     fireEvent.changeText(screen.getByLabelText('Notes'), '  boxed  ');
     fireEvent.press(screen.getByLabelText('Increase quantity'));
     fireEvent.press(screen.getByLabelText('Decrease quantity'));
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
 
     await waitFor(() => expect(mockedApi.createItem).toHaveBeenCalledTimes(1));
     expect(mockedApi.createItem).toHaveBeenCalledWith(
@@ -172,7 +218,10 @@ describe('add inventory screen', () => {
       }),
     );
     const successActions = alertSpy.mock.calls.at(-1)?.[2];
-    successActions[0].onPress();
+    act(() => successActions[0].onPress());
+    // This page stays open behind the others: next time it must not offer the item just saved.
+    expect(screen.getByLabelText('Item Name').props.value).toBe('');
+    expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('');
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/inventory');
   });
 
@@ -196,7 +245,7 @@ describe('add inventory screen', () => {
     fireEvent.press(screen.getByLabelText('Decrease quantity for 11'));
     expect(screen.getByText('Total units: 2')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Remove size 11'));
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
 
     await waitFor(() => expect(mockedApi.createItem).toHaveBeenCalledTimes(1));
     expect(mockedApi.createItem).toHaveBeenCalledWith(
@@ -227,7 +276,7 @@ describe('add inventory screen', () => {
     await act(async () => options[0].onPress());
 
     enterRequired(screen);
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     await waitFor(() =>
       expect(mockedApi.uploadItemPhotos).toHaveBeenCalledWith(
         'item-1',
@@ -235,8 +284,8 @@ describe('add inventory screen', () => {
         'back-uri',
       ),
     );
-    expect(warnSpy).toHaveBeenCalled();
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('Added'), 'Item saved to inventory!', expect.any(Array));
+    expect(alertSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Added'), "Item saved to inventory!\n\nIts photo didn't save. Add it again from the item's page.", expect.any(Array));
   });
 
   it('captures a front photo from the camera', async () => {
@@ -249,7 +298,7 @@ describe('add inventory screen', () => {
     const actions = alertSpy.mock.calls.at(-1)?.[2];
     await act(async () => actions[0].onPress());
     enterRequired(screen);
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     await waitFor(() =>
       expect(mockedApi.uploadItemPhotos).toHaveBeenCalledWith(
         'item-1',
@@ -292,7 +341,7 @@ describe('add inventory screen', () => {
       fireEvent.press(screen.getByLabelText('Add back photo'));
       await waitFor(() => expect(picker.launchImageLibraryAsync).toHaveBeenCalled());
       enterRequired(screen);
-      fireEvent.press(screen.getByText('Add to Inventory'));
+      fireEvent.press(screen.getByText('Save Without Printing'));
       await waitFor(() =>
         expect(mockedApi.uploadItemPhotos).toHaveBeenCalledWith(
           'item-1',
@@ -321,7 +370,7 @@ describe('add inventory screen', () => {
       camera.props.onBarcodeScanned({ data: '998877' });
       camera.props.onBarcodeScanned({ data: 'duplicate-scan' });
     });
-    expect(screen.getByLabelText('UPC or Barcode').props.value).toBe('998877');
+    expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('998877');
     expect(mockResolveScan).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('smart-scan-note')).toHaveTextContent(/Type the details once/);
 
@@ -363,7 +412,7 @@ describe('add inventory screen', () => {
     expect(screen.getByLabelText('Item Name').props.value).toBe('Nike Dunk Low Panda');
     expect(screen.getByTestId('smart-scan-note')).toHaveTextContent(/seen 3 times/);
 
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     await waitFor(() => expect(mockRememberScan).toHaveBeenCalledWith('195866137738', expect.objectContaining({
       name: 'Nike Dunk Low Panda', style_code: 'DD1391-100', buy_price: '110.00',
     }), expect.any(Object)));
@@ -449,14 +498,14 @@ describe('add inventory screen', () => {
     });
     const screen = render(<AddItemScreen />);
     enterRequired(screen);
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("You've hit the free limit", 'Upgrade now', expect.any(Array)));
     const buttons = alertSpy.mock.calls.at(-1)[2];
     buttons.find((b: any) => b.text === 'See Pro').onPress();
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/settings/subscription');
 
     mockedApi.createItem.mockRejectedValueOnce(new Error('Network offline'));
-    fireEvent.press(screen.getByText('Add to Inventory'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Error', 'Network offline'));
   });
 
@@ -479,7 +528,7 @@ describe('add inventory screen', () => {
         fireEvent.press(screen.getByTestId('mock-live-finish'));
       });
       expect(mockResolveScan).toHaveBeenCalledWith('197862948123', 'FV5029-006', expect.any(Object));
-      expect(screen.getByLabelText('UPC or Barcode').props.value).toBe('197862948123');
+      expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('197862948123');
       expect(screen.getByLabelText('Item Name').props.value).toBe('Jordan 4 Retro');
       expect(screen.getByTestId('smart-scan-note')).toHaveTextContent(/Read live/);
     });
@@ -563,5 +612,24 @@ describe('add inventory screen', () => {
       expect(await screen.findByTestId('camera-view')).toBeTruthy();
       expect(screen.getByTestId('smart-scan-note')).toHaveTextContent(/Live scanning stopped/);
     });
+  });
+
+  it('starts clean for another scanned code, and a second tap after a lost answer is the same request', async () => {
+    mockAddParams = { upc: '111' };
+    const screen = render(<AddItemScreen />);
+    enterRequired(screen);
+    mockedApi.createItem.mockRejectedValueOnce(new Error('Bad gateway'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Error', 'Bad gateway'));
+    fireEvent.press(screen.getByText('Save Without Printing'));
+    await waitFor(() => expect(mockedApi.createItem).toHaveBeenCalledTimes(2));
+    const [first, second] = mockedApi.createItem.mock.calls.map(([body]) => body.client_request_id);
+    expect(first).toBe(second);
+
+    mockAddParams = { upc: '222' };
+    screen.rerender(<AddItemScreen />);
+    expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('222');
+    expect(screen.getByLabelText('Item Name').props.value).toBe('');
+    mockAddParams = {};
   });
 });

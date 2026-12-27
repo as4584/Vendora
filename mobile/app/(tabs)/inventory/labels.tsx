@@ -1,219 +1,155 @@
-/**
- * Labels — pick items, choose label printer or Avery sheet, print.
- * The PDF opens in the share sheet (Print / AirPrint / save / send).
- * Each label's QR code scans straight into the Quick Sale cart.
- */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+/** Pick what needs a label by its photo. One item opens its label; several print together. */
+import { useCallback, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
 import * as api from "../../../services/api";
-import { Button } from "../../../components/Button";
+import { Button, triggerHaptic } from "../../../components/Button";
+import { ItemThumb } from "../../../components/ItemThumb";
 import { Icon } from "../../../components/ui";
-import { COLORS, RADII, SPACING, TYPE } from "../../../theme/tokens";
-import { downloadAndShareRemote } from "../../../utils/fileActions";
+import { stock } from "../../../components/StockControls";
 import { errorMessage } from "../../../services/errors";
-import { formatCurrency } from "../../../utils/inventory";
+import { loadLabelPrefs, manyLabelsUrl, printLabels } from "../../../services/variants";
+import { useWorkMode } from "../../../services/workMode";
+import { COLORS, SPACING, TYPE } from "../../../theme/tokens";
+import { count } from "../../../utils/count";
+import { formatCurrency, resolveQty } from "../../../utils/inventory";
 
-import { productLabelsUrl, refreshScanIndex } from "../../../services/scanInventory";
-import type { InventoryLabelLayout } from "../../../services/scanTypes";
-
-const LAYOUTS: { id: InventoryLabelLayout; label: string; hint: string }[] = [
-  { id: "large", label: "Large 3 x 2", hint: "3 x 2 inches" },
-  { id: "thermal", label: "Label printer", hint: '2.25" x 1.25" (Rollo, Dymo, Zebra)' },
-  { id: "sheet", label: "Avery sheet", hint: "Letter, 30 per page (5160)" },
-];
+const MAX_ITEMS = 200;
 
 export default function LabelsScreen() {
-  const { ids, style } = useLocalSearchParams<{ ids?: string; style?: string }>();
-  const [inventory, setInventory] = useState(style === "inventory");
+  const { words } = useWorkMode().mode;
+  const router = useRouter();
   const [items, setItems] = useState<api.InventoryItem[]>([]);
+  const [page, setPage] = useState(0);
+  const [pages, setPages] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(ids ? ids.split(",").filter(Boolean) : []));
-  const [layout, setLayout] = useState<InventoryLabelLayout>(inventory ? "large" : "thermal");
-  const [perUnit, setPerUnit] = useState(false);
+  const [many, setMany] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [perUnit, setPerUnit] = useState(true);
   const [printing, setPrinting] = useState(false);
+  const [note, setNote] = useState("");
   const seq = useRef(0);
 
-  const load = useCallback(async (term: string) => {
+  const load = useCallback(async (term: string, next = 1) => {
     const mine = ++seq.current;
     setLoading(true);
+    setFailed(false);
     try {
-      const res = await api.listItems({ perPage: 100, availableOnly: true, ...(term.trim() ? { q: term.trim() } : {}) });
-      if (mine === seq.current) setItems(res.items);
+      const res = await api.listItems({ perPage: 50, page: next, availableOnly: true, ...(term ? { q: term } : {}) });
+      if (mine !== seq.current) return;
+      setItems(old => next === 1 ? res.items : [...old, ...res.items.filter(i => !old.some(o => o.id === i.id))]);
+      setPage(next);
+      setPages(res.pages);
     } catch {
-      if (mine === seq.current) setItems([]);
+      if (mine === seq.current) setFailed(true);
     } finally {
       if (mine === seq.current) setLoading(false);
     }
   }, []);
-  useEffect(() => {
-    const t = setTimeout(() => void load(query), 200);
-    return () => clearTimeout(t);
-  }, [load, query]);
+  const term = query.trim();
+  useFocusEffect(useCallback(() => {
+    const timer = setTimeout(() => void load(term), term ? 200 : 0);
+    return () => { clearTimeout(timer); seq.current++; };
+  }, [load, term]));
 
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const allShown = items.length > 0 && items.every((i) => selected.has(i.id));
-  const toggleAll = () =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const i of items) {
-        if (allShown) next.delete(i.id);
-        else next.add(i.id);
-      }
-      return next;
-    });
-
-  const count = perUnit
-    ? items.filter((i) => selected.has(i.id)).reduce((n, i) => n + Math.max(1, i.quantity || 1), 0) +
-      [...selected].filter((id) => !items.some((i) => i.id === id)).length
-    : selected.size;
-
-  async function print() {
-    if (!selected.size || printing) return;
-    // The server caps one file; say so instead of quietly leaving products unlabeled.
-    if (inventory && (selected.size > 200 || count > 600)) {
-      Alert.alert("Inventory labels", "One file holds up to 200 products and 600 labels. Select fewer, then print the rest.");
+  const pickSeveral = (on: boolean) => { setMany(on); setPicked(new Set()); setNote(""); };
+  function press(id: string) {
+    if (!many) {
+      router.push({ pathname: "/inventory/label", params: { id } });
       return;
     }
+    setNote("");
+    setPicked(old => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+  async function print() {
     setPrinting(true);
+    setNote("");
     try {
-      const token = await api.getToken();
-      await downloadAndShareRemote(
-        inventory
-          ? productLabelsUrl([...selected], layout, perUnit)
-          : api.priceLabelsUrl([...selected].slice(0, 200), layout === "large" ? "thermal" : layout, perUnit),
-        "resqlo-labels.pdf",
-        token,
-        "application/pdf",
-        (status) => `Could not make the labels (${status}).`,
-      );
-      // Printing assigns missing Resqlo IDs; learn them now so the labels scan offline.
-      if (inventory) void refreshScanIndex().catch(() => undefined);
+      const prefs = await loadLabelPrefs();
+      if (await printLabels(manyLabelsUrl([...picked], perUnit, prefs), prefs.printer)) {
+        void triggerHaptic("success");
+        setNote("Your labels are ready.");
+      }
     } catch (err) {
-      Alert.alert(inventory ? "Inventory labels" : "Price labels", errorMessage(err, "Could not make the labels."));
+      setNote(errorMessage(err, "Could not print the labels. Try again."));
     } finally {
       setPrinting(false);
     }
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.controls}>
-        <View style={styles.row}>
-          {["Price tag", "Inventory barcode"].map((label, index) => (
-            <Pressable key={label} accessibilityRole="radio" accessibilityState={{ selected: inventory === !!index }}
-              style={[styles.option, inventory === !!index && styles.optionOn]}
-              onPress={() => { setInventory(!!index); if (!index && layout === "large") setLayout("thermal"); }}>
-              <Text style={[styles.optionTitle, inventory === !!index && styles.onText]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.row}>
-          {LAYOUTS.filter(l => inventory || l.id !== "large").map((l) => (
-            <Pressable
-              key={l.id}
-              style={[styles.option, layout === l.id && styles.optionOn]}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: layout === l.id }}
-              onPress={() => setLayout(l.id)}
-            >
-              <Text style={[styles.optionTitle, layout === l.id && styles.onText]}>{l.label}</Text>
-              <Text style={[styles.meta, layout === l.id && styles.onText]}>{l.hint}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Pressable style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: perUnit }} onPress={() => setPerUnit((v) => !v)}>
-          <Icon name={perUnit ? "checkbox" : "square-outline"} color={perUnit ? COLORS.primary : COLORS.textSoft} />
-          <Text style={styles.body}>{inventory ? "One label per unit" : "One label per unit in stock"}</Text>
-        </Pressable>
-        <View style={styles.row}>
-          <TextInput
-            accessibilityLabel="Search items to label"
-            style={[styles.input, styles.flex]}
-            placeholder="Search your items"
-            placeholderTextColor={COLORS.textSoft}
-            value={query}
-            onChangeText={setQuery}
-          />
-          <Button label={allShown ? "Clear" : "Select all"} variant="secondary" onPress={toggleAll} />
+    <View style={{ flex: 1 }}>
+      <View style={styles.top}>
+        <TextInput accessibilityLabel="Search items to label" style={stock.input} placeholder={`Search your ${words.many}`}
+          placeholderTextColor={COLORS.textSoft} value={query} onChangeText={setQuery} />
+        <View style={stock.row}>
+          <Text style={[stock.title, { flex: 1 }]}>{many ? "Tap each one you want" : "Tap one to see its label"}</Text>
+          <Button label={many ? "Cancel" : "Pick several"} size="sm" variant="secondary" onPress={() => pickSeveral(!many)} />
         </View>
       </View>
-      {loading && !items.length ? (
-        <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.lg }} />
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(i) => i.id}
-          contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl }}
-          ListEmptyComponent={<Text style={[styles.meta, { textAlign: "center", marginTop: SPACING.lg }]}>No items in stock match.</Text>}
-          renderItem={({ item }) => {
-            const on = selected.has(item.id);
-            return (
-              <Pressable
-                style={styles.item}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={`Label for ${item.name}`}
-                onPress={() => toggle(item.id)}
-              >
-                <Icon name={on ? "checkbox" : "square-outline"} color={on ? COLORS.primary : COLORS.textSoft} />
-                <View style={styles.flex}>
-                  <Text style={styles.body} numberOfLines={1}>{item.name}</Text>
-                  <Text style={styles.meta}>
-                    {[item.size ? `Size ${item.size}` : null, item.expected_sell_price ? formatCurrency(item.expected_sell_price) : "No price", `Qty ${item.quantity}`]
-                      .filter(Boolean).join(" · ")}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          }}
-        />
+      <FlatList
+        data={items}
+        extraData={[many, picked]}
+        keyExtractor={i => i.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl }}
+        ListEmptyComponent={loading ? <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.lg }} />
+          : failed ? null : <Text style={[stock.meta, styles.empty]}>No {words.many} in stock match.</Text>}
+        ListFooterComponent={failed ? <Button label="Could not load. Try again" variant="secondary" onPress={() => void load(term)} />
+          : page < pages && items.length ? <Button label="Show more" variant="ghost" loading={loading} onPress={() => void load(term, page + 1)} /> : null}
+        renderItem={({ item }) => {
+          const on = picked.has(item.id);
+          return (
+            <Pressable style={styles.item} accessibilityRole={many ? "checkbox" : "button"} accessibilityState={many ? { checked: on } : undefined}
+              accessibilityLabel={`Label for ${item.name}`} onPress={() => press(item.id)}>
+              <ItemThumb item={item} size={64} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={stock.title} numberOfLines={2}>{item.name}</Text>
+                <Text style={stock.meta}>
+                  {[item.size && `Size ${item.size}`, item.expected_sell_price && formatCurrency(item.expected_sell_price), `${resolveQty(item)} in stock`]
+                    .filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <Icon name={!many ? "chevron-forward" : on ? "checkmark-circle" : "ellipse-outline"} size={many ? 28 : 20}
+                color={on ? COLORS.primaryBright : COLORS.textSoft} />
+            </Pressable>
+          );
+        }}
+      />
+      {many && (
+        <View style={styles.footer}>
+          {!!note && <Text accessibilityLiveRegion="polite" style={stock.text}>{note}</Text>}
+          {picked.size > MAX_ITEMS && <Text style={{ ...TYPE.footnote, color: COLORS.danger }}>Pick up to {MAX_ITEMS} at a time.</Text>}
+          <Pressable style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: perUnit }}
+            accessibilityLabel="A label for every one in stock" onPress={() => setPerUnit(v => !v)}>
+            <Icon name={perUnit ? "checkbox" : "square-outline"} size={24} color={perUnit ? COLORS.primaryBright : COLORS.textSoft} />
+            <Text style={stock.text}>A label for every one in stock</Text>
+          </Pressable>
+          <Button testID="print-labels" size="lg" fullWidth leadingIcon="print-outline" loading={printing}
+            disabled={!picked.size || picked.size > MAX_ITEMS} onPress={() => void print()}
+            label={picked.size ? `Print labels for ${count(picked.size, words.one, words.many)}` : "Nothing picked yet"} />
+        </View>
       )}
-      <View style={styles.footer}>
-        <Button
-          testID="print-labels"
-          label={count ? `Print ${count} label${count === 1 ? "" : "s"}` : "Pick items to label"}
-          size="lg"
-          fullWidth
-          leadingIcon="print-outline"
-          loading={printing}
-          disabled={!selected.size}
-          onPress={() => void print()}
-        />
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  flex: { flex: 1 },
-  controls: { padding: SPACING.md, gap: SPACING.sm },
-  row: { flexDirection: "row", gap: SPACING.sm, alignItems: "center" },
-  option: {
-    flex: 1, minHeight: 60, padding: SPACING.sm, borderRadius: RADII.md, borderWidth: 1,
-    borderColor: COLORS.border, backgroundColor: COLORS.card, justifyContent: "center",
-  },
-  optionOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  optionTitle: { ...TYPE.body, fontWeight: "700", color: COLORS.text },
-  onText: { color: "#FFFFFF" },
-  check: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, minHeight: 44 },
-  input: {
-    minHeight: 44, borderRadius: RADII.md, borderWidth: 1, borderColor: COLORS.border,
-    backgroundColor: COLORS.card, color: COLORS.text, paddingHorizontal: SPACING.sm, fontSize: 16,
-  },
+  top: { padding: SPACING.md, gap: SPACING.sm },
   item: {
-    flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: 56,
+    flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: 84,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border,
   },
-  body: { ...TYPE.body, color: COLORS.text },
-  meta: { ...TYPE.caption, color: COLORS.textSoft },
-  footer: { padding: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border },
+  empty: { textAlign: "center", marginTop: SPACING.lg },
+  check: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, minHeight: 44 },
+  footer: {
+    padding: SPACING.md, gap: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border,
+    backgroundColor: COLORS.bgElevated,
+  },
 });

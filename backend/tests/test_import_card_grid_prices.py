@@ -2,6 +2,8 @@
 import csv
 import io
 
+import pytest
+
 from app.services.spreadsheet_import import parse_inventory_rows, rows_from_bytes
 
 
@@ -14,6 +16,41 @@ def _csv(rows):
 def _by_name(rows):
     parsed = parse_inventory_rows(rows_from_bytes(_csv(rows), "csv"))
     return {p.payload["name"]: p.payload for p in parsed}
+
+
+@pytest.mark.parametrize("rows", [
+    [["Name", "S", "M", "Sold", "Total"], ["Tee", 2, 1, 3, 3]],
+    [["Tee"], ["Size", "Qty"], ["S", 2], ["M", 1], ["Sold", 3]],
+], ids=["horizontal", "vertical"])
+def test_sold_is_not_a_size(rows):
+    item = _by_name(rows)["Tee"]
+    assert item["quantity"] == 3
+    assert item["custom_attributes"]["variants"] == [{"size": "S", "quantity": 2}, {"size": "M", "quantity": 1}]
+
+
+def test_stacked_cards_follow_each_quantity_header():
+    items = _by_name([
+        ["Birch Tee"],
+        ["Size", "Qty", "Price"],
+        ["S", 1, 25],
+        ["M", 1, 25],
+        ["Elm Tee"],
+        ["Size", "Price", "Qty"],
+        ["S", 30, 2],
+        ["M", 30, 1],
+    ])
+    assert items["Birch Tee"]["quantity"] == 2
+    assert items["Elm Tee"]["quantity"] == 3
+
+
+def test_adjacent_cards_keep_the_price_beside_each_name():
+    items = _by_name([
+        ["Birch Tee", "$25", "Elm Tee", "$30"],
+        ["Size", "Qty", "Size", "Qty"],
+        ["S", 2, "M", 1],
+    ])
+    assert items["Birch Tee"]["expected_sell_price"] == "25.00"
+    assert items["Elm Tee"]["expected_sell_price"] == "30.00"
 
 
 def test_price_under_name():

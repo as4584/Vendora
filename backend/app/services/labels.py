@@ -55,24 +55,28 @@ def printed_code(item: InventoryItem) -> Optional[str]:
     return None
 
 
-def label_for(item: InventoryItem) -> Label:
+def label_for(item: InventoryItem, size: Optional[str] = None, code: Optional[str] = None) -> Label:
+    """``size`` and ``code`` name one size of an item that comes in several."""
     price = item.expected_sell_price
-    detail = " - ".join(p for p in (f"Size {item.size}" if item.size else "", item.condition or "") if p)
+    size = size or item.size
+    detail = " - ".join(p for p in (f"Size {size}" if size else "", item.condition or "") if p)
     return Label(
         name=_latin1(item.name or "Item") or "Item",
         detail=_latin1(detail),
         price=f"${Decimal(price):,.2f}" if price is not None else "",
-        qr=f"{QR_PREFIX}{item.id}",
-        code=printed_code(item),
+        qr=code or f"{QR_PREFIX}{item.id}",
+        code=code or printed_code(item),
     )
 
 
-def expand(items: Iterable[InventoryItem], per_unit: bool) -> list[Label]:
-    labels: list[Label] = []
+def expand(items: Iterable[InventoryItem], per_unit: bool, make=label_for, sizes: Optional[dict] = None,
+           limit: Optional[int] = MAX_LABELS) -> list:
+    """One label per item or unit. ``sizes`` maps an item id to its (size, units, identifier) rows in stock."""
+    labels = []
     for item in items:
-        copies = max(1, item.quantity or 1) if per_unit else 1
-        labels.extend([label_for(item)] * copies)
-    return labels[:MAX_LABELS]
+        for size, quantity, code in (sizes or {}).get(item.id) or [(None, item.quantity, None)]:
+            labels.extend([make(item, size, code)] * (max(1, quantity or 1) if per_unit else 1))
+    return labels[:limit]
 
 
 def _qr(pdf: FPDF, data: str, x: float, y: float, side: float) -> None:
@@ -127,7 +131,9 @@ class InventoryLabel:
     location: Optional[str] = None
 
 
-def inventory_label_for(item: InventoryItem) -> InventoryLabel:
+def inventory_label_for(item: InventoryItem, size: Optional[str] = None, code: Optional[str] = None) -> InventoryLabel:
+    if code:
+        return InventoryLabel(item.name or "Item", code, code, item.sku, size, item.color)
     if not item.rsq_code:
         raise ValueError("Missing Resqlo ID")
     return InventoryLabel(item.name or "Item", item.rsq_code, f"{QR_PREFIX}{item.id}",
@@ -141,7 +147,8 @@ class LocationLabel:
     barcode: str
 
 
-def _bars(pdf, value, x, y, w, height):
+def _bar_rects(value, x, y, w, height):
+    """Bars on whole printer dots with quiet zones. ValueError when they can't fit."""
     widths = encode(value)
     modules = sum(widths)
     dots = min(4, int(w * 203 / (modules + 20)))
@@ -149,10 +156,144 @@ def _bars(pdf, value, x, y, w, height):
         raise ValueError("Barcode too wide for label")
     unit = dots / 203
     left = round((x + (w - modules * unit) / 2) * 203) / 203
+    out = []
     for i, width in enumerate(widths):
         if i % 2 == 0:
-            pdf.rect(left, y, width * unit, height, style="F")
+            out.append((left, y, width * unit, height))
         left += width * unit
+    return out
+
+
+def _bars(pdf, value, x, y, w, height):
+    for rect in _bar_rects(value, x, y, w, height):
+        pdf.rect(*rect, style="F")
+
+
+# ─── Variant labels ──────────────────────────────────────────────────────────
+# One list of rectangles and text drives both the PDF and the preview on the
+# phone, so what the seller sees is what comes out of the printer.
+
+@dataclass(frozen=True)
+class VariantLabel:
+    code: str
+    name: str = ""
+    variant: str = ""
+    price: str = ""
+    show_code: bool = True
+
+
+def variant_label(item: InventoryItem, size: Optional[str], code: str, show) -> VariantLabel:
+    size = size or item.size
+    detail = " / ".join(p for p in (f"Size {size}" if size else "", item.color or "") if p)
+    price = item.expected_sell_price
+    return VariantLabel(
+        code=code,
+        name=item.name if "name" in show else "",
+        variant=detail if "variant" in show else "",
+        price=f"${price:,.2f}" if "price" in show and price is not None else "",
+        show_code="code" in show,
+    )
+
+
+def _qr_rects(data, x, y, side):
+    matrix = [list(row) for row in segno.make_qr(data, error="m").matrix_iter(scale=1, border=0)]
+    cell = max(1, int(side * 203 / len(matrix))) / 203  # whole printer dots
+    x += side - cell * len(matrix)
+    out = []
+    for r, row in enumerate(matrix):
+        c = 0
+        while c < len(row):
+            start = c
+            while c < len(row) and bool(row[c]) == bool(row[start]):
+                c += 1
+            if row[start]:
+                out.append((x + start * cell, y + r * cell, (c - start) * cell, cell))
+    return out
+
+
+_ruler: Optional[FPDF] = None
+
+
+def _width(text, size, bold):
+    global _ruler
+    if _ruler is None:
+        _ruler = FPDF(unit="in")
+    _ruler.set_font("Helvetica", "B" if bold else "", size)
+    return _ruler.get_string_width(text)
+
+
+def _wrap(text, size, bold, w, lines):
+    """Whole words on up to ``lines`` lines, cut only when there is no room."""
+    out, words = [], " ".join(_latin1(text).split()).split(" ")
+    while words and words[0] and len(out) < lines:
+        line = words.pop(0)
+        while words and _width(f"{line} {words[0]}", size, bold) <= w:
+            line += " " + words.pop(0)
+        while _width(line, size, bold) > w:
+            line = line[:-1]
+        out.append(line)
+    return out
+
+
+def variant_ops(label: VariantLabel, w: float, h: float) -> list[dict]:
+    pad = 0.07
+    ops = []
+
+    def text(value, x, y, size, bold=False, center=False):
+        width = _width(value, size, bold)
+        ops.append({"text": value, "x": x + ((w - 2 * pad - width) / 2 if center else 0), "y": y,
+                    "size": size, "bold": bold, "w": width})
+
+    code = _latin1(label.code)
+    bottom = h - pad
+    if label.show_code and code:
+        size = min(9 * max(1.0, h / 1.25), 14)
+        while _width(code, size, True) > w - 2 * pad:
+            size -= 0.25
+        text(code, pad, bottom, size, True, True)
+        bottom -= size / 72 + 0.03
+    try:
+        height = 0.26 * h
+        ops += [{"x": a, "y": b, "w": c, "h": d} for a, b, c, d in _bar_rects(label.code, 0, bottom - height, w, height)]
+        bottom -= height + 0.06
+    except ValueError:
+        pass  # too long for bars at this width: the QR alone carries the code, larger
+    side = min(bottom - pad, 0.42 * w)
+    ops += [{"x": a, "y": b, "w": c, "h": d} for a, b, c, d in _qr_rects(label.code, w - pad - side, pad, side)]
+    room = w - side - 3 * pad
+    rows = [r for r in (("name", 2.3), ("variant", 1.15), ("price", 1.7)) if getattr(label, r[0])]
+    if rows:
+        size = min(16.0, (bottom - pad) * 72 / sum(lines for _, lines in rows))
+        y = pad
+        for kind, _ in rows:
+            value = getattr(label, kind)
+            big = size * (1.45 if kind == "price" else 1)
+            if kind == "name":  # smaller before shorter, down to what still reads
+                lines = _wrap(value, big, True, room, 2)
+                while big > 7 and " ".join(lines) != " ".join(_latin1(value).split()):
+                    big -= 0.5
+                    lines = _wrap(value, big, True, room, 2)
+            else:  # never cut a size or a price short
+                lines = [" ".join(_latin1(value).split())]
+                while big > 1 and _width(lines[0], big, kind == "price") > room:
+                    big -= 0.25
+            for line in lines:
+                y += big * 1.12 / 72
+                text(line, pad, y - big * 0.22 / 72, big, kind != "variant")
+    return ops
+
+
+def _variant(pdf, label, x, y, w, h):
+    for op in variant_ops(label, w, h):
+        if "text" in op:
+            pdf.set_font("Helvetica", "B" if op["bold"] else "", op["size"])
+            pdf.text(x + op["x"], y + op["y"], op["text"])
+        else:
+            pdf.rect(x + op["x"], y + op["y"], op["w"], op["h"], style="F")
+
+
+def build_variant_labels_pdf(labels: list[VariantLabel], w: float, h: float, sheet: bool = False) -> bytes:
+    return _build(labels, "sheet" if sheet else "roll", _variant, "Resqlo labels", (w, h))
 
 
 def _line(pdf, value, x, y, w, size, bold=False, center=False):
@@ -181,7 +322,10 @@ def _inventory(pdf, label, x, y, w, h):
     _line(pdf, label.sku, left, y + 3 * step, width, size - 1)
     detail = " / ".join(v for v in (label.size, label.color, label.location) if v)
     _line(pdf, detail, left, y + side, width, size - 1)
-    _bars(pdf, label.rsq_code, x, y + side + 0.14, w, h - side - 0.32)
+    try:
+        _bars(pdf, label.rsq_code, x, y + side + 0.14, w, h - side - 0.32)
+    except ValueError:
+        pass  # a long size code: the QR carries it
     _line(pdf, label.rsq_code, x, y + h - 0.05, w, 9, True, True)
 
 
@@ -196,9 +340,9 @@ def _location(pdf, label, x, y, w, h):
     _bars(pdf, label.barcode, x, y + h * 0.64, w, h * 0.3)
 
 
-def _build(labels, layout, draw, title):
+def _build(labels, layout, draw, title, size=None):
     if layout != "sheet":
-        w, h = (3, 2) if layout == "large" else (2.25, 1.25)
+        w, h = size or ((3, 2) if layout == "large" else (2.25, 1.25))
         pdf = FPDF(unit="in", format=(w, h))
     else:
         w, h = 2.625, 1.0

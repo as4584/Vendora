@@ -8,6 +8,7 @@ from app.models.clover import CloverCredential  # noqa: F401
 from app.models.google_sheets import GoogleToken
 from app.models.integration import EbayToken
 from app.models.stockx import StockxToken
+from app.models.provider import ProviderWebhookEvent
 from app.models.user import User
 from app.security.token_encryption import encrypt_token
 from app.services import account_deletion
@@ -87,7 +88,13 @@ def test_revoke_reports_results(db, test_user, monkeypatch):
     _connect_everything(db, test_user)
     monkeypatch.setattr(account_deletion, "http_request", _Recorder(status_code=404))
     monkeypatch.setattr(settings, "REVENUECAT_SECRET_KEY", "sk_test")
-    assert account_deletion.revoke_third_party_access(db, test_user) == {"google_revoked": True, "revenuecat_deleted": True}
+    db.add(ProviderWebhookEvent(provider="square", user_id=test_user.id, event_id="e1", event_type="t", raw_payload="{}"))
+    db.commit()
+    assert account_deletion.revoke_third_party_access(db, test_user) == {"google_revoked": False, "revenuecat_deleted": True}
+    assert db.query(ProviderWebhookEvent).filter_by(user_id=test_user.id).count() == 0
+    _connect_everything(db, test_user)
+    monkeypatch.setattr(account_deletion, "http_request", _Recorder(status_code=200))
+    assert account_deletion.revoke_third_party_access(db, test_user)["google_revoked"] is True
 
 
 def test_revoke_without_connections_makes_no_calls(db, test_user, monkeypatch):

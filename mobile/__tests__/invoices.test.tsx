@@ -17,6 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
   useLocalSearchParams: () => ({}),
 }));
@@ -265,7 +266,7 @@ describe('InvoicesScreen', () => {
     await act(async () => {
       fireEvent.press(screen.getByText('Save payment'));
     });
-    expect(apiMock.recordInvoicePayment).toHaveBeenCalledWith('inv-1', { amount: '40.00', method: 'cash', note: undefined });
+    expect(apiMock.recordInvoicePayment).toHaveBeenCalledWith('inv-1', { amount: '40.00', method: 'cash', note: undefined, client_request_id: expect.any(String) });
     expect(screen.getAllByText('PART PAID').length).toBe(2);
     expect(screen.getByText('$300.00 due')).toBeTruthy();
   });

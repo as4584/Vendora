@@ -1,3 +1,5 @@
+import { pluralBox } from "../../../config/modes";
+import { useWorkMode } from "../../../services/workMode";
 /**
  * Batch Smart Scan: scan box after box without leaving the camera, then review and
  * save them all at once. Known barcodes fill themselves in; boxes you already stock
@@ -7,8 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   FlatList,
-  Linking,
-  StyleSheet,
+    StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -20,6 +21,8 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as api from "../../../services/api";
 import { rememberScan, resolveScan } from "../../../services/smartScan";
 import { captureSession, isCurrentSession } from "../../../services/session";
+import { openCameraSettings } from "../../../utils/device";
+import { tempId } from "../../../services/offline/store";
 import {
   addScan,
   applyCostToAll,
@@ -39,6 +42,8 @@ import { SCANNER_BARCODE_TYPES } from "../../../utils/barcodeRules";
 const BARCODE_TYPES = SCANNER_BARCODE_TYPES;
 
 export default function BatchScanScreen() {
+  const { words } = useWorkMode().mode;
+  const packages = pluralBox(words);
   const session = captureSession();
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
@@ -48,6 +53,7 @@ export default function BatchScanScreen() {
   const [saving, setSaving] = useState(false);
   const trayRef = useRef<TrayEntry[]>([]);
   const inFlight = useRef(new Set<string>());
+  const requests = useRef(new Map<string, string>());
 
   useEffect(() => {
     trayRef.current = tray;
@@ -96,25 +102,33 @@ export default function BatchScanScreen() {
     if (!isCurrentSession(session)) return;
     const unnamed = missingNames(tray);
     if (unnamed.length) {
-      Alert.alert("Name every new item", unnamed.length === 1 ? "1 box still needs a name." : `${unnamed.length} boxes still need a name.`);
+      Alert.alert("Name every new item", unnamed.length === 1 ? `1 ${words.box} still needs a name.` : `${unnamed.length} ${packages} still need a name.`);
       return;
     }
     setSaving(true);
     let created = 0;
     let added = 0;
     const failed: TrayEntry[] = [];
+    const requestFor = (entry: TrayEntry) => {
+      const id = `${entry.key}:${entry.qty}`;
+      if (!requests.current.has(id)) requests.current.set(id, tempId("batch"));
+      return requests.current.get(id);
+    };
     for (const action of planSave(tray)) {
       if (!isCurrentSession(session)) return;
       try {
         if (action.kind === "create") {
-          await api.createItem(action.payload);
+          await api.createItem({ ...action.payload, client_request_id: requestFor(action.entry) });
           created += 1;
           rememberScan(action.entry.barcode, action.entry.fields, session).catch(() => undefined);
         } else {
           await api.updateItem(action.itemId, {
             quantity: action.quantity,
             expected_quantity: action.expected,
-            ...(action.variants ? { custom_attributes: { ...(action.entry.existing?.custom_attributes ?? {}), variants: action.variants } } : {}),
+            client_request_id: requestFor(action.entry),
+            ...(action.variants ? {
+              custom_attributes: { variants: action.variants }, expected_variants: action.entry.existing?.custom_attributes?.variants ?? [],
+            } : {}),
           });
           added += 1;
         }
@@ -124,11 +138,16 @@ export default function BatchScanScreen() {
     }
     if (!isCurrentSession(session)) return;
     setSaving(false);
+    trayRef.current = failed;
+    setTray(failed);
     if (failed.length) {
-      setTray(failed);
-      Alert.alert("Some boxes didn't save", `${failed.length} left in the list. Check them and try again.`);
+      Alert.alert(`Some ${packages} didn't save`, `${failed.length} left in the list. Check them and try again.`);
       return;
     }
+    // This tab stays open behind the others: leave nothing here to save again.
+    setMode("scan");
+    setCost("");
+    requests.current.clear();
     triggerHaptic("success");
     playSound("sale");
     const parts = [created && `${created} new item${created === 1 ? "" : "s"}`, added && `${added} restocked`].filter(Boolean);
@@ -140,10 +159,10 @@ export default function BatchScanScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.title}>Camera access needed</Text>
-        <Text style={styles.muted}>Allow the camera to scan boxes.</Text>
+        <Text style={styles.muted}>Allow the camera to scan {packages}.</Text>
         <Button
           label={permission.canAskAgain ? "Allow camera" : "Open Settings"}
-          onPress={() => (permission.canAskAgain ? void requestPermission() : void Linking.openSettings())}
+          onPress={() => (permission.canAskAgain ? void requestPermission() : openCameraSettings())}
         />
       </View>
     );
@@ -163,14 +182,14 @@ export default function BatchScanScreen() {
           />
           <View style={styles.cameraHint} pointerEvents="none">
             <Text style={styles.hintText}>
-              {units ? `${units} scanned · keep going` : "Point at a box barcode. Keep scanning."}
+              {units ? `${units} scanned · keep going` : `Point at a ${words.box} barcode. Keep scanning.`}
             </Text>
           </View>
         </View>
       ) : (
         <View style={styles.costRow}>
           <TextInput
-            accessibilityLabel="Cost for every box"
+            accessibilityLabel={`Cost for every ${words.box}`}
             style={styles.costInput}
             placeholder="Cost each, e.g. 110"
             placeholderTextColor={COLORS.textSoft}
@@ -187,7 +206,7 @@ export default function BatchScanScreen() {
         keyExtractor={(e) => e.key}
         style={styles.list}
         contentContainerStyle={{ gap: SPACING.xs, padding: SPACING.md }}
-        ListEmptyComponent={<Text style={styles.muted}>Scanned boxes show up here.</Text>}
+        ListEmptyComponent={<Text style={styles.muted}>Scanned {packages} show up here.</Text>}
         renderItem={({ item: e }) => (
           <View style={styles.row} testID={`tray-${e.barcode}`}>
             <View style={{ flex: 1, gap: 4 }}>
@@ -238,7 +257,7 @@ export default function BatchScanScreen() {
         {mode === "scan" ? (
           <Button
             testID="batch-review"
-            label={units ? `Review ${units} box${units === 1 ? "" : "es"}` : "Scan a box to start"}
+            label={units ? `Review ${units} ${units === 1 ? words.box : packages}` : `Scan a ${words.box} to start`}
             disabled={!units}
             fullWidth
             size="lg"

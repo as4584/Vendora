@@ -7,6 +7,7 @@ import CustomerDetailScreen from '../app/(tabs)/customers/[id]';
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'c-1' }),
 }));

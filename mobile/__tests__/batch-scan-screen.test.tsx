@@ -19,7 +19,7 @@ jest.mock('expo-camera', () => {
 jest.mock('../services/api', () => ({
   listItems: jest.fn(),
   // The screen asks resolveBarcode; route it through listItems so each test's
-  // listItems stub still decides whether the box is already in stock.
+  // listItems stub still decides whether the package is already in stock.
   resolveBarcode: jest.fn(async () => {
     const r = await jest.requireMock('../services/api').listItems();
     return { item: r?.items?.[0] ?? null };
@@ -54,9 +54,9 @@ async function scanCode(s: ReturnType<typeof render>, data: string) {
   });
 }
 
-it('scans boxes, names the unknown one in review, applies cost, and saves', async () => {
+it('scans packages, names the unknown one in review, applies cost, and saves', async () => {
   const s = render(<BatchScanScreen />);
-  expect(s.getByText('Scan a box to start')).toBeTruthy();
+  expect(s.getByText('Scan a package to start')).toBeTruthy();
   await scanCode(s, '111');
   await scanCode(s, '222');
   expect(s.getByText('Nike Dunk Low Panda')).toBeTruthy();
@@ -65,10 +65,10 @@ it('scans boxes, names the unknown one in review, applies cost, and saves', asyn
 
   fireEvent.press(s.getByTestId('batch-review'));
   fireEvent.press(s.getByTestId('batch-save'));
-  expect(Alert.alert).toHaveBeenCalledWith('Name every new item', '1 box still needs a name.');
+  expect(Alert.alert).toHaveBeenCalledWith('Name every new item', '1 package still needs a name.');
 
   fireEvent.changeText(s.getByLabelText('Name for 222'), 'Mystery Yeezy');
-  fireEvent.changeText(s.getByLabelText('Cost for every box'), '110');
+  fireEvent.changeText(s.getByLabelText('Cost for every package'), '110');
   fireEvent.press(s.getByText('Apply to all'));
   await act(async () => { fireEvent.press(s.getByTestId('batch-save')); });
 
@@ -89,11 +89,11 @@ it('restocks an item already in inventory and adjusts quantities', async () => {
   fireEvent.press(s.getByLabelText('Fewer 111'));
   fireEvent.press(s.getByTestId('batch-review'));
   await act(async () => { fireEvent.press(s.getByTestId('batch-save')); });
-  expect(api.updateItem).toHaveBeenCalledWith('old', { quantity: 4, expected_quantity: 2 });
+  expect(api.updateItem).toHaveBeenCalledWith('old', { quantity: 4, expected_quantity: 2, client_request_id: expect.any(String) });
   expect(Alert.alert).toHaveBeenLastCalledWith('Saved', '1 restocked.');
 });
 
-it('repeat scans of a tray box count without another lookup', async () => {
+it('repeat scans of a tray package count without another lookup', async () => {
   const now = jest.spyOn(Date, 'now');
   now.mockReturnValue(1_000);
   const s = render(<BatchScanScreen />);
@@ -103,11 +103,11 @@ it('repeat scans of a tray box count without another lookup', async () => {
   now.mockReturnValue(5_000);
   await scanCode(s, '111');
   expect(scan.resolveScan).toHaveBeenCalledTimes(1);
-  expect(s.getByText('Review 2 boxes')).toBeTruthy();
+  expect(s.getByText('Review 2 packages')).toBeTruthy();
   now.mockRestore();
 });
 
-it('keeps failed boxes in the list and can go back to scanning', async () => {
+it('keeps failed packages in the list and can go back to scanning', async () => {
   api.createItem.mockRejectedValueOnce(new Error('offline'));
   scan.resolveScan.mockRejectedValueOnce(new Error('memory down'));
   api.listItems.mockRejectedValueOnce(new Error('x'));
@@ -116,7 +116,7 @@ it('keeps failed boxes in the list and can go back to scanning', async () => {
   fireEvent.press(s.getByTestId('batch-review'));
   fireEvent.changeText(s.getByLabelText('Name for 111'), 'Panda');
   await act(async () => { fireEvent.press(s.getByTestId('batch-save')); });
-  await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith("Some boxes didn't save", '1 left in the list. Check them and try again.'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith("Some packages didn't save", '1 left in the list. Check them and try again.'));
   fireEvent.press(s.getByText('Keep scanning'));
   expect(s.getByTestId('batch-camera')).toBeTruthy();
 });

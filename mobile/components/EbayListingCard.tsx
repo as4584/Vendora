@@ -13,6 +13,7 @@ import { Button } from "./Button";
 import { Card, Pill, SectionLabel } from "./ui";
 import { EbayInsights } from "./EbayInsights";
 import { EbayPolicySetup, isMissingPoliciesError } from "./EbayPolicySetup";
+import { parseMoney } from "../utils/money";
 import { COLORS, RADII, SPACING, TYPE } from "../theme/tokens";
 
 export const EBAY_CONDITIONS: { value: string; label: string }[] = [
@@ -56,11 +57,8 @@ export function defaultEbayCondition(condition?: string | null): string {
 
 /** Two-decimal money string, or null when not a positive amount. */
 export function normalizePrice(raw: string): string | null {
-  const cleaned = raw.replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const value = Number(cleaned);
-  if (!(value > 0)) return null;
-  return value.toFixed(2);
+  const value = parseMoney(raw);
+  return value !== null && value > 0 ? value.toFixed(2) : null;
 }
 
 function errorMessage(err: any, fallback: string): string {

@@ -128,6 +128,7 @@ beforeEach(() => {
   mockSignOut.mockResolvedValue(undefined);
   mockRefreshUser.mockResolvedValue(undefined);
   mockIsPartner = false;
+  setupAllDisconnected(); // whatever the last test connected is gone
 });
 
 afterEach(async () => {
@@ -422,8 +423,8 @@ describe('SettingsScreen', () => {
     await screen.findByText('Connect Clover');
     fireEvent.press(screen.getByText('Connect Clover'));
     fireEvent.press(screen.getByText('Connect'));
-    expect(Alert.alert).toHaveBeenLastCalledWith('Missing token', 'Enter the provider access token.');
-    fireEvent.changeText(screen.getByLabelText('Provider access token'), ' clover-token ');
+    expect(Alert.alert).toHaveBeenLastCalledWith('Missing token', 'Enter the access token from Square or Clover.');
+    fireEvent.changeText(screen.getByLabelText('Access token'), ' clover-token ');
     fireEvent.press(screen.getByText('Connect'));
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Missing merchant ID',
@@ -451,7 +452,7 @@ describe('SettingsScreen', () => {
     const screen = render(<SettingsScreen />);
     await screen.findByText('Connect Square');
     fireEvent.press(screen.getByText('Connect Square'));
-    fireEvent.changeText(screen.getByLabelText('Provider access token'), 'token');
+    fireEvent.changeText(screen.getByLabelText('Access token'), 'token');
     fireEvent.changeText(screen.getByLabelText('Merchant ID'), 'merchant');
     fireEvent.changeText(screen.getByLabelText('Location ID'), 'location');
     fireEvent.press(screen.getByText('Connect'));

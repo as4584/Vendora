@@ -14,14 +14,14 @@ from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import case, event, func, inspect, select
+from sqlalchemy import case, event, func, inspect, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.barcode import ItemBarcode
 from app.models.inventory import InventoryItem
-from app.models.locations import InventoryCounter, InventoryLocation, StockLevel, StockMovement
+from app.models.locations import InventoryCounter, InventoryLocation, StockLevel, StockMovement, StockUnit
 from app.models.transaction import Transaction
 from app.services import barcode_rules
 from app.services.catalog import _ALPHABET
@@ -44,6 +44,10 @@ _SIZE = {"EXTRA SMALL": "XS", "SMALL": "S", "MEDIUM": "M", "LARGE": "L", "EXTRA 
 def _short(raw: Optional[str], known: dict[str, str], length: int = 3) -> str:
     text = " ".join((raw or "").upper().split())
     return known.get(text) or re.sub(r"[^A-Z0-9.]", "", text)[:length]
+
+
+def short_size(size: Optional[str]) -> str:
+    return _short(size, _SIZE, 8)
 
 
 def sku_stem(item: InventoryItem) -> str:
@@ -287,11 +291,13 @@ def record_movement(
         return old, True
     # Fixed lock order, so opposite moves can't deadlock.
     shelves = {i: get_location(db, user_id, i, lock="use") for i in sorted({i for i in (from_id, to_id) if i})}
+    lines = None
     if kind == "receive":
         _require_simple_stock(item)
         if item.status in ("shipped", "paid", "archived"):
             raise HTTPException(status_code=409, detail=f"'{item.name}' is closed out. Add the new stock as a new item.")
         restore_stock(db, item, quantity, "manual_adjust", "receive", request_id)
+        lines = [{"size": "", "quantity": quantity, "new": False}]
     levels = _levels(db, item.id)
     if kind == "move":
         available = levels.get(from_id, 0) if from_id else max(0, item.quantity - sum(levels.values()))
@@ -309,9 +315,14 @@ def record_movement(
         user_id=user_id, actor_id=actor_id, item_id=item.id, kind=kind, quantity=quantity, client_request_id=request_id,
         from_location_id=from_id, to_location_id=to_id,
         from_code=shelves[from_id].code if from_id else None, to_code=shelves[to_id].code if to_id else None,
+        lines=lines,
     )
     db.add(movement)
     db.flush()
+    if kind == "receive":
+        from app.services import units  # avoids an import cycle
+
+        units.receive(db, item, movement)
     return movement, False
 
 
@@ -354,7 +365,7 @@ def record_count(db: Session, user_id, actor_id, request_id: str, location_id, l
 
 _ITEM_COLUMNS = [getattr(InventoryItem, name) for name in (
     "id", "name", "rsq_code", "sku", "upc", "serial_number", "size", "color", "status", "quantity",
-    "buy_price", "expected_sell_price",
+    "buy_price", "expected_sell_price", "custom_attributes",
 )]
 
 
@@ -365,19 +376,30 @@ def scan_items(db: Session, user_id, item_ids: Optional[list] = None) -> list[di
     def scoped(q, column):
         return q.filter(column.in_(item_ids)) if item_ids is not None else q
     rows = scoped(query, InventoryItem.id).order_by(InventoryItem.created_at.desc(), InventoryItem.id).all()
-    levels, codes = defaultdict(list), defaultdict(list)
+    printed = defaultdict(list)
+    levels, codes, by_size = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
     for level in scoped(db.query(_LEVELS.c.item_id, _LEVELS.c.location_id, _LEVELS.c.quantity)
                         .filter(_LEVELS.c.user_id == user_id), _LEVELS.c.item_id).order_by(_LEVELS.c.location_id):
         levels[level.item_id].append({"location_id": level.location_id, "quantity": level.quantity})
-    for link in scoped(db.query(ItemBarcode.inventory_item_id, ItemBarcode.code)
+    for link in scoped(db.query(ItemBarcode.inventory_item_id, ItemBarcode.code, ItemBarcode.size_key, ItemBarcode.is_identifier)
                        .filter(ItemBarcode.user_id == user_id), ItemBarcode.inventory_item_id).order_by(ItemBarcode.code):
         codes[link.inventory_item_id].append(link.code)
+        if link.is_identifier:
+            printed[link.inventory_item_id].append(link.code)
+        by_size[link.inventory_item_id][link.size_key].append(link.code)
+    singles = defaultdict(list)
+    for unit in scoped(db.query(StockUnit).filter(StockUnit.user_id == user_id, or_(
+            StockUnit.status == "in_stock", StockUnit.assumed.is_(True))), StockUnit.item_id).order_by(StockUnit.code):
+        singles[unit.item_id].append({"code": unit.code, "size_key": unit.size_key, "status": unit.status})
     signed = case((Transaction.is_refund.is_(True), -Transaction.quantity), else_=Transaction.quantity)
     sold = dict(scoped(db.query(Transaction.item_id, func.sum(signed)).filter(
         Transaction.user_id == user_id, Transaction.item_id.isnot(None)), Transaction.item_id,
     ).group_by(Transaction.item_id).all())
     return [
-        {**row._asdict(), "levels": levels[row.id], "codes": codes[row.id], "sold": max(0, sold.get(row.id) or 0)}
+        {**{k: v for k, v in row._asdict().items() if k != "custom_attributes"},
+         "sizes": [{"size": size, "quantity": units, "codes": by_size[row.id][barcode_rules.size_key(size)]}
+                   for size, units in barcode_rules.sized_rows(row)],
+         "levels": levels[row.id], "codes": codes[row.id], "identifiers": printed[row.id], "units": singles[row.id], "sold": max(0, sold.get(row.id) or 0)}
         for row in rows
     ]
 
@@ -413,7 +435,7 @@ def location_items(db: Session, user_id, location_id) -> list[dict]:
 def lookup(db: Session, user_id, raw: str) -> dict:
     """What a scanned code is: a product, a shelf, or nothing known."""
     code = barcode_rules.clean_code(raw)
-    out = {"code": code, "kind": "unknown", "matched_by": None, "item": None, "location": None}
+    out = {"code": code, "kind": "unknown", "matched_by": None, "item": None, "location": None, "size": None, "unit": None}
 
     def shelf(field: str) -> Optional[dict]:
         location = db.query(InventoryLocation).filter_by(user_id=user_id, **{field: code}).first()
@@ -423,6 +445,6 @@ def lookup(db: Session, user_id, raw: str) -> dict:
         return hit
     found = barcode_rules.resolve(db, user_id, raw)
     if found.item:
-        return {**out, "code": found.code, "kind": "item", "matched_by": found.matched_by,
+        return {**out, "code": found.code, "kind": "item", "matched_by": found.matched_by, "size": found.size, "unit": found.unit,
                 "item": scan_items(db, user_id, [found.item.id])[0]}
     return shelf("code") or out

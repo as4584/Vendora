@@ -14,8 +14,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
+const mockPush = jest.fn();
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: mockPush }) }));
 
 jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(),
@@ -25,13 +26,15 @@ jest.mock('../services/api', () => ({
   previewInventoryImport: jest.fn(),
   previewInventoryImportChunked: jest.fn(),
   commitInventoryImport: jest.fn(),
-  importInventoryFromLink: jest.fn(),
+  previewInventoryImportFromLink: jest.fn(),
   updateInventoryImportRow: jest.fn(),
 }));
 
 describe('InventoryImportScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (apiMock.previewInventoryImportFromLink as jest.Mock).mockReset();
+    (apiMock.commitInventoryImport as jest.Mock).mockReset();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   });
 
@@ -70,8 +73,36 @@ describe('InventoryImportScreen', () => {
       expect(screen.getByText('2 items · 1 update')).toBeTruthy();
       expect(screen.getByText('New item')).toBeTruthy();
       expect(screen.getByText('Updates existing')).toBeTruthy();
-      expect(screen.getByText('Add 2 items to inventory')).toBeTruthy();
+      expect(screen.getByText('Add or update 2 items')).toBeTruthy();
     });
+  });
+
+  it('says what happens to the counts, changes first, and follows edits', async () => {
+    const line = (n: number, note?: string, extra = {}) => ({
+      id: `r${n}`, row_number: n, action: 'update', match_key: 'sku', match_value: 'x', error_message: null,
+      mapped_data: { name: `Shoe ${n}`, size: '9', quantity: 0, ...(note ? { _note: note } : {}), ...extra },
+    });
+    const change = "Sheet says 2, app says 0. We'll change the app to 2.";
+    const rows = [
+      ...[1, 2, 3, 4, 5].map((n) => line(n, "Sheet still says 2, app says 0. We'll keep 0.")),
+      line(6, change),
+      line(7),
+      line(8, 'Marked sold, so none in stock.', { _gone: 'sold' }),
+    ];
+    (apiMock.previewInventoryImportFromLink as jest.Mock).mockResolvedValue({ job_id: 'job-9', filename: 'a.csv', status: 'previewed', total_rows: 8, rows });
+    (apiMock.updateInventoryImportRow as jest.Mock).mockResolvedValue({ ...rows[5], action: 'skip' });
+    const screen = render(<InventoryImportScreen />);
+    fireEvent.changeText(screen.getByLabelText('Spreadsheet link'), 'https://docs.google.com/spreadsheets/d/x');
+    await act(async () => { fireEvent.press(screen.getByText('Check this sheet')); });
+    expect(screen.getByText('Check these counts')).toBeTruthy();
+    expect(screen.getByText('Shoe 6, size 9')).toBeTruthy();
+    expect(screen.getByText(change)).toBeTruthy();
+    expect(screen.queryByText('Marked sold, so none in stock.')).toBeNull();
+    fireEvent.press(screen.getByText('Show all 7'));
+    expect(screen.getByText('Marked sold, so none in stock.')).toBeTruthy();
+    expect(screen.getByText('Sold')).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByLabelText('Remove Shoe 6')); });
+    expect(screen.queryByText(change)).toBeNull();
   });
 
   it('commits a previewed import job', async () => {
@@ -115,50 +146,44 @@ describe('InventoryImportScreen', () => {
 
     expect(apiMock.commitInventoryImport).toHaveBeenCalledWith('job-22');
     expect(screen.getByText('1 item added')).toBeTruthy();
-    expect(screen.getByText('1 new, 0 updated.')).toBeTruthy();
+    expect(screen.getByText(/^1 new, 0 updated\. We’re looking up prices now/)).toBeTruthy();
     fireEvent.press(screen.getByText('See my inventory'));
     expect(mockReplace).toHaveBeenCalledWith('/inventory');
     expect(screen.queryByText('Review import')).toBeNull();
   });
 
-  it('previews a spreadsheet link and confirms the result', async () => {
-    (apiMock.importInventoryFromLink as jest.Mock).mockResolvedValue({
-      dry_run: true,
-      rows_seen: 40,
-      rows_importable: 40,
-      created: 40,
-      updated: 0,
-      skipped: 0,
-      errors: [],
-      warnings: [],
-      sample_items: [
-        { name: 'The Cotton Wreath Hoodie Black', photo_front_url: 'data:image/jpeg;base64,abc' },
-      ],
+  it('checks a link, shows photo progress and waits for review before adding the items', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    (apiMock.previewInventoryImportFromLink as jest.Mock).mockImplementationOnce((_url, onPhotos) => {
+      onPhotos(2, 5);
+      return new Promise((resolve) => { finish = resolve; });
     });
-
+    (apiMock.commitInventoryImport as jest.Mock).mockResolvedValueOnce({
+      status: 'committed', rows_created: 1, rows_updated: 0, rows_skipped: 0, rows_errored: 0,
+    });
     const screen = render(<InventoryImportScreen />);
-
-    fireEvent.changeText(
-      screen.getByPlaceholderText('https://docs.google.com/spreadsheets/d/...'),
-      'https://docs.google.com/spreadsheets/d/example/edit?gid=0#gid=0'
-    );
-
+    const url = 'https://docs.google.com/spreadsheets/d/example/edit?gid=0#gid=0';
+    fireEvent.changeText(screen.getByLabelText('Spreadsheet link'), ` ${url} `);
+    fireEvent.press(screen.getByText('Check this sheet'));
+    expect(apiMock.previewInventoryImportFromLink).toHaveBeenCalledWith(url, expect.any(Function));
+    expect(screen.getByText('Reading photos 2 of 5...')).toBeTruthy();
     await act(async () => {
-      fireEvent.press(screen.getByText('Preview Link'));
+      finish({
+        job_id: 'link-job', filename: 'stock.xlsx', status: 'previewed', total_rows: 1,
+        rows_to_create: 1, rows_to_update: 0, rows_errored: 0,
+        rows: [{ id: 'r1', row_number: 2, action: 'create', mapped_data: { name: 'Pebble Lantern' } }],
+      });
     });
-
-    await waitFor(() => {
-      expect(apiMock.importInventoryFromLink).toHaveBeenCalledWith(
-        'https://docs.google.com/spreadsheets/d/example/edit?gid=0#gid=0',
-        true
-      );
-      expect(Alert.alert).toHaveBeenCalledWith(
-        'Preview ready',
-        expect.stringContaining('40 items found')
-      );
-      expect(screen.getByText('Importable 40')).toBeTruthy();
-      expect(screen.getByText('The Cotton Wreath Hoodie Black')).toBeTruthy();
-    });
+    expect(screen.getByTestId('import-review')).toBeTruthy();
+    expect(screen.getByLabelText('Edit Pebble Lantern')).toBeTruthy();
+    expect(screen.queryByText('Reading photos 2 of 5...')).toBeNull();
+    expect(apiMock.commitInventoryImport).not.toHaveBeenCalled();
+    await act(async () => fireEvent.press(screen.getByText('Add 1 item to inventory')));
+    expect(apiMock.commitInventoryImport).toHaveBeenCalledWith('link-job');
+    expect(screen.getByText('1 item added')).toBeTruthy();
+    expect(screen.queryByTestId('import-review')).toBeNull();
+    fireEvent.press(screen.getByText('Add prices (optional)'));
+    expect(mockPush).toHaveBeenCalledWith('/inventory/add-costs?field=price');
   });
 
   it('ignores a canceled picker and reports preview failures', async () => {
@@ -287,69 +312,32 @@ describe('InventoryImportScreen', () => {
     const screen = render(<InventoryImportScreen />);
     fireEvent.press(screen.getByText('Choose CSV or Excel File'));
     await screen.findByText('Add 1 item to inventory');
-    expect(screen.getByText('2 items · 1 needs a fix')).toBeTruthy();
+    expect(screen.getByText('2 items · 1 needs your help')).toBeTruthy();
     fireEvent.press(screen.getByText('Add 1 item to inventory'));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Import failed', 'commit rejected'));
-    expect(screen.getByText(/Row 1: Name missing/)).toBeTruthy();
+    expect(screen.getByText(/Name missing/)).toBeTruthy();
   });
 
-  it('validates spreadsheet links and renders warnings, errors, and no-import outcomes', async () => {
+  it('offers one link check and validates an empty link before starting a job', () => {
     const screen = render(<InventoryImportScreen />);
-    fireEvent.press(screen.getByText('Preview Link'));
+    expect(screen.queryByText('Preview Link')).toBeNull();
+    expect(screen.queryByText('Import Link')).toBeNull();
+    fireEvent.changeText(screen.getByLabelText('Spreadsheet link'), '   ');
+    fireEvent.press(screen.getByText('Check this sheet'));
     expect(Alert.alert).toHaveBeenCalledWith(
       'Spreadsheet link required',
       'Paste a read-only Google Sheets, CSV, or XLSX link first.',
     );
-
-    (apiMock.importInventoryFromLink as jest.Mock).mockResolvedValueOnce({
-      dry_run: true,
-      rows_seen: 2,
-      rows_importable: 0,
-      created: 0,
-      updated: 0,
-      skipped: 2,
-      errors: [{ row: 1, message: 'Invalid item' }],
-      warnings: [
-        { row: 1, message: 'Price missing' },
-        { row: 2, message: 'Size missing and Photo missing' },
-      ],
-      sample_items: [{ name: null, sku: 'SKU-1', category: 'other' }],
-    });
-    fireEvent.changeText(screen.getByLabelText('Spreadsheet link'), ' https://example.com/items.csv ');
-    fireEvent.press(screen.getByText('Preview Link'));
-    await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith(
-        'No importable items found',
-        expect.stringContaining('Needs review'),
-      ),
-    );
-    expect(screen.getByText('Row 1: Invalid item')).toBeTruthy();
-    expect(screen.getByText('Row 1: Price missing')).toBeTruthy();
+    expect(apiMock.previewInventoryImportFromLink).not.toHaveBeenCalled();
   });
 
-  it('imports a spreadsheet link and reports import request failures', async () => {
-    (apiMock.importInventoryFromLink as jest.Mock)
-      .mockResolvedValueOnce({
-        dry_run: false,
-        rows_seen: 2,
-        rows_importable: 2,
-        created: 1,
-        updated: 1,
-        skipped: 0,
-        errors: [],
-        warnings: [],
-        sample_items: [],
-      })
-      .mockRejectedValueOnce(new Error('link unavailable'));
+  it('reports a link preview failure without offering to commit', async () => {
+    (apiMock.previewInventoryImportFromLink as jest.Mock).mockRejectedValueOnce(new Error('Link unavailable'));
     const screen = render(<InventoryImportScreen />);
     fireEvent.changeText(screen.getByLabelText('Spreadsheet link'), 'https://example.com/items.xlsx');
-    fireEvent.press(screen.getByText('Import Link'));
-    await waitFor(() =>
-      expect(screen.getByText('2 items imported')).toBeTruthy(),
-    );
-    fireEvent.press(screen.getByText('Import Link'));
-    await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith('Link import failed', 'link unavailable'),
-    );
+    fireEvent.press(screen.getByText('Check this sheet'));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), 'Link unavailable'));
+    expect(screen.queryByTestId('import-review')).toBeNull();
+    expect(apiMock.commitInventoryImport).not.toHaveBeenCalled();
   });
 });

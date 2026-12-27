@@ -491,6 +491,7 @@ class TestEbayOrderStock:
         self._linked(db, item, listed=False)
         fake.on("GET", "/sell/fulfillment/v1/order", (200, {"orders": [self._order(str(item.id))], "total": 1}))
         fake.on("GET", "/sell/inventory/v1/inventory_item", (200, {"inventoryItems": [], "total": 0}))
+        fake.on("POST", "/ws/api.dll", (200, _selling_xml("")))
         await ebay_service.sync(db, test_user.id)
         await ebay_service.sync(db, test_user.id)
         db.refresh(item)

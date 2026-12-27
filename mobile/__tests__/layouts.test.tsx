@@ -3,9 +3,16 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import RootLayout from '../app/_layout';
 import Index from '../app/index';
 import AuthLayout from '../app/(auth)/_layout';
-import TabsLayout from '../app/(tabs)/_layout';
+import TabsLayout, { headerLeft } from '../app/(tabs)/_layout';
+import { screenLayout } from '../components/FreshEachVisit';
+import { Text, TextInput } from 'react-native';
 
+let mockFocused = true;
+let mockTabsOptions: any;
 const mockReplace = jest.fn();
+const mockNavigate = jest.fn();
+const mockBack = jest.fn();
+let mockCanGoBack = true;
 const mockRedirect = jest.fn(() => null);
 const mockStack = jest.fn(() => null);
 const mockTabsScreen = jest.fn(() => null);
@@ -16,16 +23,19 @@ let mockAuthState: { isAuthenticated: boolean; isLoading: boolean; user?: { id: 
 
 jest.mock('expo-router', () => {
   const ReactModule = require('react');
-  const Tabs = ({ children }: { children: React.ReactNode }) =>
-    ReactModule.createElement(ReactModule.Fragment, null, children);
+  const Tabs = ({ children, screenOptions }: { children: React.ReactNode; screenOptions: any }) => {
+    mockTabsOptions = screenOptions;
+    return ReactModule.createElement(ReactModule.Fragment, null, children);
+  };
   Tabs.Screen = (props: unknown) => mockTabsScreen(props);
   return {
     Slot: () => null,
     Redirect: (props: unknown) => mockRedirect(props),
     Stack: (props: unknown) => mockStack(props),
     Tabs,
+    useIsFocused: () => mockFocused,
     useSegments: () => mockSegments,
-    useRouter: () => ({ replace: mockReplace }),
+    useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, back: mockBack, canGoBack: () => mockCanGoBack }),
   };
 });
 
@@ -146,12 +156,12 @@ describe('router layouts', () => {
   it('registers visible and hidden tab routes with safe-area padding', () => {
     mockAuthState = { isAuthenticated: true, isLoading: false, user: { id: 'seller' } };
     render(<TabsLayout />);
-    expect(mockTabsScreen).toHaveBeenCalledTimes(31);
+    expect(mockTabsScreen).toHaveBeenCalledTimes(37);
     const routeNames = mockTabsScreen.mock.calls.map(([props]) => props.name);
     expect(routeNames).toEqual([
       'dashboard',
       'inventory/index',
-      'inventory/add',
+      'inventory/scan',
       'inventory/sale',
       'more',
       'inventory/invoices',
@@ -162,13 +172,19 @@ describe('router layouts', () => {
       'inventory/components/ItemQuickSheet',
       'inventory/import',
       'inventory/batch-scan',
+      'inventory/match',
       'inventory/add-costs',
       'inventory/aging',
       'inventory/trade',
-      'inventory/scan',
+      'inventory/add',
+      'inventory/new',
       'inventory/locations',
       'inventory/location',
       'inventory/labels',
+      'inventory/label',
+      'inventory/restock',
+      'inventory/units',
+      'inventory/deleted',
       'settings/sync-center',
       'settings/import-sales',
       'settings/subscription',
@@ -186,22 +202,51 @@ describe('router layouts', () => {
     // Invoices and Settings are now reachable via the "More" menu, not the tab bar.
     const invoices = mockTabsScreen.mock.calls.find(([props]) => props.name === 'inventory/invoices')?.[0];
     expect(invoices.options.href).toBeNull();
-    // The Add tab renders a custom floating FAB button instead of a standard icon.
-    const add = mockTabsScreen.mock.calls.find(([props]) => props.name === 'inventory/add')?.[0];
-    const onFabPress = jest.fn();
-    const fab = render(add.options.tabBarButton({ onPress: onFabPress }));
-    fireEvent.press(fab.getByLabelText('Add stock'));
-    expect(onFabPress).toHaveBeenCalled();
+    // The big center button always starts a fresh scan.
+    const scan = mockTabsScreen.mock.calls.find(([props]) => props.name === 'inventory/scan')?.[0];
+    fireEvent.press(render(scan.options.tabBarButton()).getByLabelText('Scan'));
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/inventory/scan', params: { new: expect.any(String) } });
     // Non-tab routes must never leak into the tab bar.
     for (const name of ['inventory/edit', 'inventory/invoice-preview', 'inventory/components/ItemQuickSheet']) {
       expect(mockTabsScreen.mock.calls.find(([props]) => props.name === name)?.[0].options.href).toBeNull();
     }
+    expect(mockTabsOptions({ route: { name: 'inventory/label' } })).toMatchObject({ headerLeft: expect.any(Function), tabBarBackground: expect.any(Function) });
+    render(mockTabsOptions({ route: { name: 'more' } }).tabBarLabel({ color: 'red', children: 'More' })).getByText('More');
     const dashboard = mockTabsScreen.mock.calls[0][0];
     expect(dashboard.options.tabBarIcon({ focused: true })).toBeTruthy();
+  });
+
+  it('every page opened from another page has a way back', () => {
+    for (const name of ['dashboard', 'inventory/index', 'inventory/scan', 'more', 'inventory/sale']) expect(headerLeft({ name })).toBeUndefined();
+    expect(headerLeft({ name: 'inventory/sale', params: { add: 'x' } })).toBeDefined();
+    const back = render(headerLeft({ name: 'inventory/label' })!());
+    fireEvent.press(back.getByLabelText('Back'));
+    expect(mockBack).toHaveBeenCalled();
+    mockCanGoBack = false;
+    fireEvent.press(back.getByLabelText('Back'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('/inventory');
+    mockCanGoBack = true;
   });
 
   it('does not mount any private tab routes while signed out', () => {
     render(<TabsLayout />);
     expect(mockTabsScreen).not.toHaveBeenCalled();
   });
+});
+
+it('forgets an edit form when it is left or opened for another item, and keeps the cart', () => {
+  const page = (name: string, id: string) => screenLayout({ route: { name, params: { id } }, children: <TextInput testID="form" defaultValue="" /> });
+  const node = (screen: ReturnType<typeof render>) => screen.UNSAFE_getByType(TextInput).instance;
+  const edit = render(page('inventory/edit', 'a'));
+  const first = node(edit);
+  edit.rerender(page('inventory/edit', 'a'));
+  expect(node(edit)).toBe(first);
+  edit.rerender(page('inventory/edit', 'b'));
+  expect(node(edit)).not.toBe(first);
+  mockFocused = false;
+  edit.rerender(page('inventory/edit', 'c'));
+  expect(edit.queryByTestId('form')).toBeNull();
+  const sale = render(screenLayout({ route: { name: 'inventory/sale' }, children: <Text>cart</Text> }));
+  expect(sale.getByText('cart')).toBeTruthy();
+  mockFocused = true;
 });

@@ -6,6 +6,7 @@ Endpoints:
     GET    /transactions/{id}      — Get transaction
     POST   /transactions/{id}/refund — Refund a transaction
 """
+from datetime import tzinfo
 import logging
 import math
 import uuid
@@ -17,9 +18,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.services import barcode_rules, units
 from app.services import analytics
 from app.database import get_db
 from app.dependencies.auth import get_current_user
+from app.dependencies.timezone import seller_zone
 from app.models.user import User
 from app.models.transaction import OrderPayment, Transaction
 from app.models.inventory import InventoryItem
@@ -40,6 +43,7 @@ from app.services.inventory import deduct_stock, restore_stock, get_available_qu
 from app.services.invoice import (
     _deduct_variant_quantity,
     _variant_rows,
+    sold_size,
     check_invoice_item_availability,
 )
 
@@ -82,7 +86,7 @@ def create_transaction(
         if existing:
             return existing
 
-    item = None
+    item = size = None
     if payload.item_id:
         item = db.query(InventoryItem).filter(
             InventoryItem.id == payload.item_id,
@@ -96,6 +100,7 @@ def create_transaction(
             existing = _find_client_request(db, current_user.id, reference)
             if existing:
                 return existing
+        size = sold_size(item, None)
         # Validate stock before creating the transaction record
         check_qty = payload.quantity if payload.quantity else 1
         available = get_available_quantity(item)
@@ -122,6 +127,7 @@ def create_transaction(
         fee_amount=payload.fee_amount,
         net_amount=net,
         quantity=qty,
+        variant_size=size,
         external_reference_id=reference,
         source=source,
         notes=payload.notes,
@@ -140,6 +146,8 @@ def create_transaction(
 
     if item:
         item.actual_sell_price = payload.gross_amount
+        units.sell(db, item, size, qty, txn.id, [])
+        _deduct_variant_quantity(item, size, qty)
         db.add(item)
         idem_key = f"txn:{txn.id}:sale"
         try:
@@ -268,6 +276,14 @@ def create_sale_order(
     for line in payload.lines:
         if line.item_id not in items:
             raise HTTPException(status_code=404, detail=f"Item {line.item_id} not found")
+        item = items[line.item_id]
+        for code in line.units:
+            unit = units.find(db, current_user.id, code)
+            size = barcode_rules.shown_size(item, unit.size_key) if unit and unit.item_id == item.id else None
+            if size and line.size and _variant_key(size) != _variant_key(line.size):
+                raise HTTPException(status_code=409, detail=f"{unit.code} is size {size}, not {line.size}.")
+            line.size = line.size or size
+        line.size = sold_size(item, line.size)
         requested[line.item_id] = requested.get(line.item_id, 0) + line.quantity
         if line.size and _variant_rows(items[line.item_id]):
             key = (line.item_id, line.size.strip().lower())
@@ -332,6 +348,7 @@ def create_sale_order(
             db.add(txn)
             db.flush()
             item.actual_sell_price = line.unit_price
+            units.sell(db, item, size, line.quantity, txn.id, units.claim(db, item, line.units))
             if size and _variant_rows(item):
                 _deduct_variant_quantity(item, size, line.quantity)
             db.add(item)
@@ -436,6 +453,7 @@ async def import_sales_csv(
     file: UploadFile = File(...),
     platform: str = Query(..., pattern="^(poshmark|mercari|whatnot|depop|other_csv)$"),
     dry_run: bool = Query(True),
+    zone: tzinfo = Depends(seller_zone),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -448,7 +466,7 @@ async def import_sales_csv(
         content.extend(chunk)
         if len(content) > max_bytes:
             raise HTTPException(status_code=413, detail="That file is too large (5 MB max).")
-    return import_sales(db, current_user.id, platform, bytes(content), dry_run)
+    return import_sales(db, current_user.id, platform, bytes(content), dry_run, zone)
 
 
 @router.get("", response_model=TransactionListResponse)
@@ -509,13 +527,14 @@ def refund_transaction(
     - Marks original transaction as 'refunded'.
     - Restores stock via the shared stock service (writes ledger entry).
     """
-    original = db.query(Transaction).filter(
-        Transaction.id == txn_id,
-        Transaction.user_id == current_user.id,
-    # Lock the row so a double tap or retry can't refund it twice.
-    ).with_for_update().first()
+    original = db.query(Transaction).filter_by(id=txn_id, user_id=current_user.id).first()
     if not original:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    # The item is always locked before its sales, like checkout does, so the two never wait on each other.
+    # A deleted item still gets its units back: it can be restored.
+    item = _lock_items(db, current_user.id, [original.item_id]).get(original.item_id)
+    # Locked, so a double tap or retry can't refund it twice.
+    db.refresh(original, with_for_update=True)
 
     if original.invoice_id:
         raise HTTPException(status_code=409, detail={
@@ -543,8 +562,37 @@ def refund_transaction(
             "message": "This transaction has already been refunded.",
         })
 
+    refund_txn = _refund(db, original, item, payload.reason, payload.undo)
+    db.commit()
+    db.refresh(refund_txn)
+    return refund_txn
+
+
+def _lock_items(db: Session, user_id, ids) -> dict:
+    return {item.id: item for item in db.query(InventoryItem).filter(
+        InventoryItem.id.in_({i for i in ids if i}), InventoryItem.user_id == user_id,
+    ).order_by(InventoryItem.id).populate_existing().with_for_update()}
+
+
+@router.post("/order/{order_id}/undo", response_model=SaleOrderResponse)
+def undo_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Take a whole sale back: every line or none. Safe to send again after a lost reply."""
+    lines = db.query(Transaction).filter_by(user_id=current_user.id, order_id=order_id, is_refund=False)
+    found = lines.order_by(Transaction.id).all()
+    if not found or any(t.invoice_id or t.method == "trade" for t in found):
+        raise HTTPException(status_code=404, detail="Sale not found.")
+    items = _lock_items(db, current_user.id, [t.item_id for t in found])
+    for txn in lines.order_by(Transaction.id).populate_existing().with_for_update().all():
+        if txn.status != "refunded":
+            _refund(db, txn, items.get(txn.item_id), "Undone at checkout", undo=True)
+    db.commit()
+    return _load_order(db, current_user.id, order_id)
+
+
+def _refund(db: Session, original: Transaction, item: InventoryItem | None, reason: str | None, undo: bool) -> Transaction:
+    """Reverse one sale line. Both rows are locked and the caller commits."""
     refund_txn = Transaction(
-        user_id=current_user.id,
+        user_id=original.user_id,
         item_id=original.item_id,
         customer_id=original.customer_id,
         invoice_id=original.invoice_id,
@@ -552,13 +600,13 @@ def refund_transaction(
         status="completed",
         gross_amount=original.gross_amount,
         fee_amount=Decimal("0.00"),
-        net_amount=-original.net_amount,
+        net_amount=-(original.net_amount if undo else original.gross_amount),
         discount_amount=original.discount_amount or Decimal("0.00"),
         tax_amount=original.tax_amount or Decimal("0.00"),
         variant_size=original.variant_size,
         order_id=original.order_id,
         quantity=original.quantity,
-        notes=payload.reason or f"Refund of transaction {original.id}",
+        notes=reason or f"Refund of transaction {original.id}",
         is_refund=True,
         original_transaction_id=original.id,
     )
@@ -568,40 +616,36 @@ def refund_transaction(
     original.status = "refunded"
     db.add(original)
 
-    if original.item_id:
-        item = db.query(InventoryItem).filter(
-            InventoryItem.id == original.item_id,
-            InventoryItem.user_id == current_user.id,
-            InventoryItem.deleted_at.is_(None),
-        ).first()
-        if item:
-            restore_qty = original.quantity if original.quantity else 1
-            if original.variant_size and _variant_rows(item):
-                _restore_variant_quantity(item, original.variant_size, restore_qty)
-            idem_key = f"txn:{original.id}:refund"
-            try:
-                restore_stock(
-                    db,
-                    item,
-                    quantity=restore_qty,
-                    event_type="refund",
-                    source_type="transaction",
-                    source_id=str(refund_txn.id),
-                    idempotency_key=idem_key,
-                )
-            except HTTPException:
-                # Backward-compat fallback
-                logger.warning(
-                    "restore_stock failed for item %s on refund of txn %s — status-only revert.",
-                    item.id, original.id,
-                )
-                if item.status == "sold":
-                    item.status = "in_stock"
-                    item.actual_sell_price = None
-                    db.add(item)
+    if item:
+        restore_qty = original.quantity if original.quantity else 1
+        if _variant_rows(item):
+            # Sold before the item had sizes: the unit is the size its old label stands for.
+            size = original.variant_size or barcode_rules.scanned_size(db, item, item.rsq_code or "", "label")
+            if size:
+                _restore_variant_quantity(item, size, restore_qty)
+        units.refund(db, original.id)
+        idem_key = f"txn:{original.id}:refund"
+        try:
+            restore_stock(
+                db,
+                item,
+                quantity=restore_qty,
+                event_type="refund",
+                source_type="transaction",
+                source_id=str(refund_txn.id),
+                idempotency_key=idem_key,
+            )
+        except HTTPException:
+            # Backward-compat fallback
+            logger.warning(
+                "restore_stock failed for item %s on refund of txn %s — status-only revert.",
+                item.id, original.id,
+            )
+            if item.status == "sold":
+                item.status = "in_stock"
+                item.actual_sell_price = None
+                db.add(item)
 
-    db.commit()
-    db.refresh(refund_txn)
     return refund_txn
 
 
@@ -617,3 +661,7 @@ def _restore_variant_quantity(item: InventoryItem, size: str, quantity: int) -> 
             item.custom_attributes = attrs
             flag_modified(item, "custom_attributes")
             return
+    # The size was taken off the item since the sale: put it back rather than lose track of the unit.
+    item.custom_attributes = {**(item.custom_attributes or {}),
+                              "variants": [*variants, {"size": size, "quantity": quantity}]}
+    flag_modified(item, "custom_attributes")

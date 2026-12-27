@@ -1,5 +1,7 @@
+import { features } from '../config/features';
+import { replaceSession } from '../services/session';
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as apiMock from '../services/api';
 import MoreScreen from '../app/(tabs)/more';
 
@@ -14,40 +16,36 @@ describe('MoreScreen', () => {
 
   it('lists every secondary destination and routes on tap', async () => {
     const screen = render(<MoreScreen />);
-    ['Show Summary', 'Invoices', 'Sync Center', 'Advanced Analytics', 'Plans & Billing', 'Settings', 'Support'].forEach((label) => {
-      expect(screen.getByText(label)).toBeTruthy();
-    });
-    fireEvent.press(screen.getByText('Invoices'));
-    fireEvent.press(screen.getByText('Settings'));
+    await act(async () => {});
+    // Everything is on the page at once, each tool one time.
+    for (const tool of features) {
+      if (tool.id === 'admin') continue;
+      fireEvent.press(screen.getByLabelText(tool.label));
+      expect(mockPush).toHaveBeenLastCalledWith(tool.route);
+    }
     expect(screen.queryByText('Catalog Admin')).toBeNull();
     expect(mockPush.mock.calls).toEqual(
-      expect.arrayContaining([['/inventory/invoices'], ['/settings']]),
+      expect.arrayContaining([['/inventory/invoices'], ['/settings'], ['/inventory/import'],
+        ['/inventory/sale'], ['/inventory/scan'], ['/inventory/locations']]),
     );
   });
-
-  it('guides new sellers with three start steps', () => {
+  it('finds and pins a tool by keyword', async () => {
+    replaceSession('pin-test');
     const screen = render(<MoreScreen />);
-    expect(screen.getByText('Start here')).toBeTruthy();
-    fireEvent.press(screen.getByText('1. Bring in your inventory'));
-    fireEvent.press(screen.getByText('2. Add or scan an item'));
-    fireEvent.press(screen.getByText('3. Make a sale'));
-    expect(mockPush.mock.calls).toEqual([['/inventory/import'], ['/inventory/add'], ['/inventory/sale']]);
-    ['Selling', 'Your numbers', 'Connect & scan', 'Account & help'].forEach((t) => expect(screen.getByText(t)).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText('Add to Home: Labels')).toBeEnabled());
+    fireEvent.changeText(screen.getByPlaceholderText('Find a tool'), 'print');
+    expect(screen.queryByText('Invoices')).toBeNull();
+    fireEvent.press(await screen.findByLabelText('Add to Home: Labels'));
+    fireEvent.press(screen.getByLabelText('Remove from Home: Labels'));
+    expect(screen.getByLabelText('Add to Home: Labels')).toBeTruthy();
   });
 
   it('shows Catalog Admin only to catalog admins', async () => {
     (apiMock.isCatalogAdmin as jest.Mock).mockResolvedValueOnce(true);
     const screen = render(<MoreScreen />);
-    fireEvent.press(await screen.findByText('Catalog Admin'));
+      fireEvent.press(await screen.findByText('Catalog Admin'));
     expect(mockPush).toHaveBeenCalledWith('/settings/catalog-admin');
     (apiMock.isCatalogAdmin as jest.Mock).mockResolvedValueOnce(true);
     render(<MoreScreen />).unmount();
   });
-});
-
-it('opens inventory tools', () => {
-  const s = render(<MoreScreen />);
-  fireEvent.press(s.getByText('Resqlo Scan'));
-  fireEvent.press(s.getByText('Shelves'));
-  expect(mockPush.mock.calls.slice(-2)).toEqual([['/inventory/scan'], ['/inventory/locations']]);
 });

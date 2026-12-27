@@ -1,0 +1,4126 @@
+[
+ {
+  "id": "shoe16-control",
+  "name": "Nike Air Force 1 Low Triple White",
+  "sku": null,
+  "products": [
+   "Nike Air Force 1 Low Triple White"
+  ],
+  "expect": "sure",
+  "right": "Nike Air Force 1 Low Triple White",
+  "never": []
+ },
+ {
+  "id": "shoe17-control",
+  "name": "Jordan 6 Retro Carmine 2021",
+  "sku": null,
+  "products": [
+   "Jordan 6 Retro Carmine 2021"
+  ],
+  "expect": "sure",
+  "right": "Jordan 6 Retro Carmine 2021",
+  "never": []
+ },
+ {
+  "id": "shoe18-control",
+  "name": "Nike SB Dunk Low Jarritos",
+  "sku": null,
+  "products": [
+   "Nike SB Dunk Low Jarritos"
+  ],
+  "expect": "sure",
+  "right": "Nike SB Dunk Low Jarritos",
+  "never": []
+ },
+ {
+  "id": "shoe19-control",
+  "name": "Jordan 5 Retro Fire Red 2020",
+  "sku": null,
+  "products": [
+   "Jordan 5 Retro Fire Red 2020"
+  ],
+  "expect": "sure",
+  "right": "Jordan 5 Retro Fire Red 2020",
+  "never": []
+ },
+ {
+  "id": "shoe20-control",
+  "name": "Jordan 12 Retro Flu Game 2016",
+  "sku": null,
+  "products": [
+   "Jordan 12 Retro Flu Game 2016"
+  ],
+  "expect": "sure",
+  "right": "Jordan 12 Retro Flu Game 2016",
+  "never": []
+ },
+ {
+  "id": "wear16-control",
+  "name": "Supreme Maradona Tee White SS24",
+  "sku": null,
+  "products": [
+   "Supreme Maradona Tee White SS24"
+  ],
+  "expect": "sure",
+  "right": "Supreme Maradona Tee White SS24",
+  "never": []
+ },
+ {
+  "id": "wear17-control",
+  "name": "Palace Tri-Ferg Hoodie Black",
+  "sku": null,
+  "products": [
+   "Palace Tri-Ferg Hoodie Black"
+  ],
+  "expect": "sure",
+  "right": "Palace Tri-Ferg Hoodie Black",
+  "never": []
+ },
+ {
+  "id": "wear18-control",
+  "name": "Stussy World Tour Tee Black",
+  "sku": null,
+  "products": [
+   "Stussy World Tour Tee Black"
+  ],
+  "expect": "sure",
+  "right": "Stussy World Tour Tee Black",
+  "never": []
+ },
+ {
+  "id": "wear19-control",
+  "name": "BAPE Baby Milo Tee White",
+  "sku": null,
+  "products": [
+   "BAPE Baby Milo Tee White"
+  ],
+  "expect": "sure",
+  "right": "BAPE Baby Milo Tee White",
+  "never": []
+ },
+ {
+  "id": "wear20-control",
+  "name": "Supreme Motion Logo Tee Black SS23",
+  "sku": null,
+  "products": [
+   "Supreme Motion Logo Tee Black SS23"
+  ],
+  "expect": "sure",
+  "right": "Supreme Motion Logo Tee Black SS23",
+  "never": []
+ },
+ {
+  "id": "gear16-control",
+  "name": "Rolex Explorer II 226570 Polar",
+  "sku": null,
+  "products": [
+   "Rolex Explorer II 226570 Polar"
+  ],
+  "expect": "sure",
+  "right": "Rolex Explorer II 226570 Polar",
+  "never": []
+ },
+ {
+  "id": "gear17-control",
+  "name": "Cartier Love Bracelet Yellow Gold",
+  "sku": null,
+  "products": [
+   "Cartier Love Bracelet Yellow Gold"
+  ],
+  "expect": "sure",
+  "right": "Cartier Love Bracelet Yellow Gold",
+  "never": []
+ },
+ {
+  "id": "gear18-control",
+  "name": "Tudor Black Bay 58 Navy Blue",
+  "sku": null,
+  "products": [
+   "Tudor Black Bay 58 Navy Blue"
+  ],
+  "expect": "sure",
+  "right": "Tudor Black Bay 58 Navy Blue",
+  "never": []
+ },
+ {
+  "id": "gear19-control",
+  "name": "Louis Vuitton Keepall Bandouliere 55 Monogram",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Keepall Bandouliere 55 Monogram"
+  ],
+  "expect": "sure",
+  "right": "Louis Vuitton Keepall Bandouliere 55 Monogram",
+  "never": []
+ },
+ {
+  "id": "gear20-control",
+  "name": "Oakley Holbrook Matte Black Prizm Grey",
+  "sku": null,
+  "products": [
+   "Oakley Holbrook Matte Black Prizm Grey"
+  ],
+  "expect": "sure",
+  "right": "Oakley Holbrook Matte Black Prizm Grey",
+  "never": []
+ },
+ {
+  "id": "collect16-control",
+  "name": "LEGO Ideas Tree House 21318",
+  "sku": null,
+  "products": [
+   "LEGO Ideas Tree House 21318"
+  ],
+  "expect": "sure",
+  "right": "LEGO Ideas Tree House 21318",
+  "never": []
+ },
+ {
+  "id": "collect17-control",
+  "name": "KAWS Along the Way Brown",
+  "sku": null,
+  "products": [
+   "KAWS Along the Way Brown"
+  ],
+  "expect": "sure",
+  "right": "KAWS Along the Way Brown",
+  "never": []
+ },
+ {
+  "id": "collect18-control",
+  "name": "Funko Pop Stranger Things Eleven 421",
+  "sku": null,
+  "products": [
+   "Funko Pop Stranger Things Eleven 421"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Stranger Things Eleven 421",
+  "never": []
+ },
+ {
+  "id": "collect19-control",
+  "name": "Bearbrick Batman Hush 1000%",
+  "sku": null,
+  "products": [
+   "Bearbrick Batman Hush 1000%"
+  ],
+  "expect": "sure",
+  "right": "Bearbrick Batman Hush 1000%",
+  "never": []
+ },
+ {
+  "id": "collect20-control",
+  "name": "LEGO Architecture London 21034",
+  "sku": null,
+  "products": [
+   "LEGO Architecture London 21034"
+  ],
+  "expect": "sure",
+  "right": "LEGO Architecture London 21034",
+  "never": []
+ },
+ {
+  "id": "tech16-control",
+  "name": "Apple AirTag 1 Pack",
+  "sku": null,
+  "products": [
+   "Apple AirTag 1 Pack"
+  ],
+  "expect": "sure",
+  "right": "Apple AirTag 1 Pack",
+  "never": []
+ },
+ {
+  "id": "tech17-control",
+  "name": "Nintendo Switch Lite Turquoise",
+  "sku": null,
+  "products": [
+   "Nintendo Switch Lite Turquoise"
+  ],
+  "expect": "sure",
+  "right": "Nintendo Switch Lite Turquoise",
+  "never": []
+ },
+ {
+  "id": "tech18-control",
+  "name": "Sony PlayStation Portal Midnight Black",
+  "sku": null,
+  "products": [
+   "Sony PlayStation Portal Midnight Black"
+  ],
+  "expect": "sure",
+  "right": "Sony PlayStation Portal Midnight Black",
+  "never": []
+ },
+ {
+  "id": "tech19-control",
+  "name": "Apple HomePod Mini Orange",
+  "sku": null,
+  "products": [
+   "Apple HomePod Mini Orange"
+  ],
+  "expect": "sure",
+  "right": "Apple HomePod Mini Orange",
+  "never": []
+ },
+ {
+  "id": "tech20-control",
+  "name": "Logitech MX Master 3S Graphite",
+  "sku": null,
+  "products": [
+   "Logitech MX Master 3S Graphite"
+  ],
+  "expect": "sure",
+  "right": "Logitech MX Master 3S Graphite",
+  "never": []
+ },
+ {
+  "id": "shoe1-exact",
+  "name": "Air Jordan 1 High OG Bred 2016",
+  "sku": null,
+  "products": [
+   "Air Jordan 1 Low OG Bred 2016",
+   "Air Jordan 1 High OG Bred 2016"
+  ],
+  "expect": "sure",
+  "right": "Air Jordan 1 High OG Bred 2016",
+  "never": [
+   "Air Jordan 1 Low OG Bred 2016"
+  ]
+ },
+ {
+  "id": "shoe1-alias",
+  "name": "AJ1 Bred High OG 2016",
+  "sku": null,
+  "products": [
+   "Air Jordan 1 High OG Bred 2016"
+  ],
+  "expect": "sure",
+  "right": "Air Jordan 1 High OG Bred 2016",
+  "never": []
+ },
+ {
+  "id": "shoe1-choice",
+  "name": "Air Jordan 1 OG Bred 2016",
+  "sku": null,
+  "products": [
+   "Air Jordan 1 Low OG Bred 2016",
+   "Air Jordan 1 High OG Bred 2016"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe1-wrong",
+  "name": "Air Jordan 1 High OG Bred 2016",
+  "sku": null,
+  "products": [
+   "Air Jordan 1 Low OG Bred 2016"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe2-exact",
+  "name": "Air Jordan 4 Retro Black Cat 2020",
+  "sku": null,
+  "products": [
+   "Air Jordan 4 Retro Black Cat 2025",
+   "Air Jordan 4 Retro Black Cat 2020"
+  ],
+  "expect": "sure",
+  "right": "Air Jordan 4 Retro Black Cat 2020",
+  "never": [
+   "Air Jordan 4 Retro Black Cat 2025"
+  ]
+ },
+ {
+  "id": "shoe2-alias",
+  "name": "Jordan 4s Black Cat 2020",
+  "sku": null,
+  "products": [
+   "Air Jordan 4 Retro Black Cat 2020"
+  ],
+  "expect": "sure",
+  "right": "Air Jordan 4 Retro Black Cat 2020",
+  "never": []
+ },
+ {
+  "id": "shoe2-choice",
+  "name": "Air Jordan 4 Retro Black Cat",
+  "sku": null,
+  "products": [
+   "Air Jordan 4 Retro Black Cat 2025",
+   "Air Jordan 4 Retro Black Cat 2020"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe2-wrong",
+  "name": "Air Jordan 4 Retro Black Cat 2020",
+  "sku": null,
+  "products": [
+   "Air Jordan 4 Retro Black Cat 2025"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe3-exact",
+  "name": "Nike Dunk Low Panda",
+  "sku": null,
+  "products": [
+   "Nike Dunk High Panda",
+   "Nike Dunk Low Panda"
+  ],
+  "expect": "sure",
+  "right": "Nike Dunk Low Panda",
+  "never": [
+   "Nike Dunk High Panda"
+  ]
+ },
+ {
+  "id": "shoe3-alias",
+  "name": "Pandas Nike Low",
+  "sku": null,
+  "products": [
+   "Nike Dunk Low Panda"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Nike Dunk Low Panda",
+  "never": []
+ },
+ {
+  "id": "shoe3-choice",
+  "name": "Nike Dunk Panda",
+  "sku": null,
+  "products": [
+   "Nike Dunk High Panda",
+   "Nike Dunk Low Panda"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe3-wrong",
+  "name": "Nike Dunk Low Panda",
+  "sku": null,
+  "products": [
+   "Nike Dunk High Panda"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe4-exact",
+  "name": "Jordan 1 Mid Chicago",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low Chicago",
+   "Jordan 1 Mid Chicago"
+  ],
+  "expect": "sure",
+  "right": "Jordan 1 Mid Chicago",
+  "never": [
+   "Jordan 1 Low Chicago"
+  ]
+ },
+ {
+  "id": "shoe4-alias",
+  "name": "Chicago Jordan1 Mid",
+  "sku": null,
+  "products": [
+   "Jordan 1 Mid Chicago"
+  ],
+  "expect": "sure",
+  "right": "Jordan 1 Mid Chicago",
+  "never": []
+ },
+ {
+  "id": "shoe4-choice",
+  "name": "Jordan 1 Chicago",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low Chicago",
+   "Jordan 1 Mid Chicago"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe4-wrong",
+  "name": "Jordan 1 Mid Chicago",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low Chicago"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe5-exact",
+  "name": "Jordan 1 Low SE Concord",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low SE Craft",
+   "Jordan 1 Low SE Concord"
+  ],
+  "expect": "sure",
+  "right": "Jordan 1 Low SE Concord",
+  "never": [
+   "Jordan 1 Low SE Craft"
+  ]
+ },
+ {
+  "id": "shoe5-alias",
+  "name": "AJ1 Low SE Concord",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low SE Concord"
+  ],
+  "expect": "sure",
+  "right": "Jordan 1 Low SE Concord",
+  "never": []
+ },
+ {
+  "id": "shoe5-choice",
+  "name": "Jordan 1 Low SE",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low SE Craft",
+   "Jordan 1 Low SE Concord"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe5-wrong",
+  "name": "Jordan 1 Low SE Concord",
+  "sku": null,
+  "products": [
+   "Jordan 1 Low SE Craft"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe6-exact",
+  "name": "Nike Dunk Low SP Syracuse",
+  "sku": null,
+  "products": [
+   "Nike Dunk Low SP Kentucky",
+   "Nike Dunk Low SP Syracuse"
+  ],
+  "expect": "sure",
+  "right": "Nike Dunk Low SP Syracuse",
+  "never": [
+   "Nike Dunk Low SP Kentucky"
+  ]
+ },
+ {
+  "id": "shoe6-alias",
+  "name": "Syracuse Nike Dunk Low SP",
+  "sku": null,
+  "products": [
+   "Nike Dunk Low SP Syracuse"
+  ],
+  "expect": "sure",
+  "right": "Nike Dunk Low SP Syracuse",
+  "never": []
+ },
+ {
+  "id": "shoe6-choice",
+  "name": "Nike Dunk Low SP",
+  "sku": null,
+  "products": [
+   "Nike Dunk Low SP Kentucky",
+   "Nike Dunk Low SP Syracuse"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe6-wrong",
+  "name": "Nike Dunk Low SP Syracuse",
+  "sku": null,
+  "products": [
+   "Nike Dunk Low SP Kentucky"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe7-exact",
+  "name": "Jordan 4 Retro Military Black GS",
+  "sku": null,
+  "products": [
+   "Jordan 4 Retro Military Black PS",
+   "Jordan 4 Retro Military Black GS"
+  ],
+  "expect": "sure",
+  "right": "Jordan 4 Retro Military Black GS",
+  "never": [
+   "Jordan 4 Retro Military Black PS"
+  ]
+ },
+ {
+  "id": "shoe7-alias",
+  "name": "AJ4 Military Black GS",
+  "sku": null,
+  "products": [
+   "Jordan 4 Retro Military Black GS"
+  ],
+  "expect": "sure",
+  "right": "Jordan 4 Retro Military Black GS",
+  "never": []
+ },
+ {
+  "id": "shoe7-choice",
+  "name": "Jordan 4 Retro Military Black",
+  "sku": null,
+  "products": [
+   "Jordan 4 Retro Military Black PS",
+   "Jordan 4 Retro Military Black GS"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe7-wrong",
+  "name": "Jordan 4 Retro Military Black GS",
+  "sku": null,
+  "products": [
+   "Jordan 4 Retro Military Black PS"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe8-exact",
+  "name": "Jordan 3 Retro White Cement TD",
+  "sku": null,
+  "products": [
+   "Jordan 3 Retro White Cement PS",
+   "Jordan 3 Retro White Cement TD"
+  ],
+  "expect": "sure",
+  "right": "Jordan 3 Retro White Cement TD",
+  "never": [
+   "Jordan 3 Retro White Cement PS"
+  ]
+ },
+ {
+  "id": "shoe8-alias",
+  "name": "AJ3 White Cement TD",
+  "sku": null,
+  "products": [
+   "Jordan 3 Retro White Cement TD"
+  ],
+  "expect": "sure",
+  "right": "Jordan 3 Retro White Cement TD",
+  "never": []
+ },
+ {
+  "id": "shoe8-choice",
+  "name": "Jordan 3 Retro White Cement",
+  "sku": null,
+  "products": [
+   "Jordan 3 Retro White Cement PS",
+   "Jordan 3 Retro White Cement TD"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe8-wrong",
+  "name": "Jordan 3 Retro White Cement TD",
+  "sku": null,
+  "products": [
+   "Jordan 3 Retro White Cement PS"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe9-exact",
+  "name": "Jordan 11 Retro Cherry PS",
+  "sku": null,
+  "products": [
+   "Jordan 11 Retro Cherry GS",
+   "Jordan 11 Retro Cherry PS"
+  ],
+  "expect": "sure",
+  "right": "Jordan 11 Retro Cherry PS",
+  "never": [
+   "Jordan 11 Retro Cherry GS"
+  ]
+ },
+ {
+  "id": "shoe9-alias",
+  "name": "AJ11 Cherry PS",
+  "sku": null,
+  "products": [
+   "Jordan 11 Retro Cherry PS"
+  ],
+  "expect": "sure",
+  "right": "Jordan 11 Retro Cherry PS",
+  "never": []
+ },
+ {
+  "id": "shoe9-choice",
+  "name": "Jordan 11 Retro Cherry",
+  "sku": null,
+  "products": [
+   "Jordan 11 Retro Cherry GS",
+   "Jordan 11 Retro Cherry PS"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe9-wrong",
+  "name": "Jordan 11 Retro Cherry PS",
+  "sku": null,
+  "products": [
+   "Jordan 11 Retro Cherry GS"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe10-exact",
+  "name": "Women's Nike Dunk Low Coast",
+  "sku": null,
+  "products": [
+   "Men's Nike Dunk Low Coast",
+   "Women's Nike Dunk Low Coast"
+  ],
+  "expect": "sure",
+  "right": "Women's Nike Dunk Low Coast",
+  "never": [
+   "Men's Nike Dunk Low Coast"
+  ]
+ },
+ {
+  "id": "shoe10-alias",
+  "name": "Nike Dunk Low Coast (W)",
+  "sku": null,
+  "products": [
+   "Women's Nike Dunk Low Coast"
+  ],
+  "expect": "sure",
+  "right": "Women's Nike Dunk Low Coast",
+  "never": []
+ },
+ {
+  "id": "shoe10-choice",
+  "name": "Nike Dunk Low Coast",
+  "sku": null,
+  "products": [
+   "Men's Nike Dunk Low Coast",
+   "Women's Nike Dunk Low Coast"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe10-wrong",
+  "name": "Women's Nike Dunk Low Coast",
+  "sku": null,
+  "products": [
+   "Men's Nike Dunk Low Coast"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe11-exact",
+  "name": "adidas Yeezy Boost 350 V2 Zebra",
+  "sku": null,
+  "products": [
+   "adidas Yeezy Boost 350 V2 Bred",
+   "adidas Yeezy Boost 350 V2 Zebra"
+  ],
+  "expect": "sure",
+  "right": "adidas Yeezy Boost 350 V2 Zebra",
+  "never": [
+   "adidas Yeezy Boost 350 V2 Bred"
+  ]
+ },
+ {
+  "id": "shoe11-alias",
+  "name": "YZY 350 V2 Zebra",
+  "sku": null,
+  "products": [
+   "adidas Yeezy Boost 350 V2 Zebra"
+  ],
+  "expect": "sure",
+  "right": "adidas Yeezy Boost 350 V2 Zebra",
+  "never": []
+ },
+ {
+  "id": "shoe11-choice",
+  "name": "adidas Yeezy Boost 350 V2",
+  "sku": null,
+  "products": [
+   "adidas Yeezy Boost 350 V2 Bred",
+   "adidas Yeezy Boost 350 V2 Zebra"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe11-wrong",
+  "name": "adidas Yeezy Boost 350 V2 Zebra",
+  "sku": null,
+  "products": [
+   "adidas Yeezy Boost 350 V2 Bred"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe12-exact",
+  "name": "adidas Yeezy 700 V3 Azael",
+  "sku": null,
+  "products": [
+   "adidas Yeezy 700 V3 Alvah",
+   "adidas Yeezy 700 V3 Azael"
+  ],
+  "expect": "sure",
+  "right": "adidas Yeezy 700 V3 Azael",
+  "never": [
+   "adidas Yeezy 700 V3 Alvah"
+  ]
+ },
+ {
+  "id": "shoe12-alias",
+  "name": "YZY 700 V3 Azael",
+  "sku": null,
+  "products": [
+   "adidas Yeezy 700 V3 Azael"
+  ],
+  "expect": "sure",
+  "right": "adidas Yeezy 700 V3 Azael",
+  "never": []
+ },
+ {
+  "id": "shoe12-choice",
+  "name": "adidas Yeezy 700 V3",
+  "sku": null,
+  "products": [
+   "adidas Yeezy 700 V3 Alvah",
+   "adidas Yeezy 700 V3 Azael"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe12-wrong",
+  "name": "adidas Yeezy 700 V3 Azael",
+  "sku": null,
+  "products": [
+   "adidas Yeezy 700 V3 Alvah"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe13-exact",
+  "name": "New Balance 990v3 Grey",
+  "sku": null,
+  "products": [
+   "New Balance 990v2 Grey",
+   "New Balance 990v3 Grey"
+  ],
+  "expect": "sure",
+  "right": "New Balance 990v3 Grey",
+  "never": [
+   "New Balance 990v2 Grey"
+  ]
+ },
+ {
+  "id": "shoe13-alias",
+  "name": "NB 990 V3 Grey",
+  "sku": null,
+  "products": [
+   "New Balance 990v3 Grey"
+  ],
+  "expect": "sure",
+  "right": "New Balance 990v3 Grey",
+  "never": []
+ },
+ {
+  "id": "shoe13-choice",
+  "name": "New Balance Grey",
+  "sku": null,
+  "products": [
+   "New Balance 990v2 Grey",
+   "New Balance 990v3 Grey"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe13-wrong",
+  "name": "New Balance 990v3 Grey",
+  "sku": null,
+  "products": [
+   "New Balance 990v2 Grey"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe14-exact",
+  "name": "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162",
+  "sku": null,
+  "products": [
+   "Travis Scott Jordan 1 Low OG Black Phantom DM7866-001",
+   "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162"
+  ],
+  "expect": "sure",
+  "right": "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162",
+  "never": [
+   "Travis Scott Jordan 1 Low OG Black Phantom DM7866-001"
+  ]
+ },
+ {
+  "id": "shoe14-alias",
+  "name": "DM7866162",
+  "sku": null,
+  "products": [
+   "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162"
+  ],
+  "expect": "sure",
+  "right": "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162",
+  "never": []
+ },
+ {
+  "id": "shoe14-choice",
+  "name": "Travis Scott Jordan 1 Low OG",
+  "sku": null,
+  "products": [
+   "Travis Scott Jordan 1 Low OG Black Phantom DM7866-001",
+   "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe14-wrong",
+  "name": "Travis Scott Jordan 1 Low OG Reverse Mocha DM7866-162",
+  "sku": null,
+  "products": [
+   "Travis Scott Jordan 1 Low OG Black Phantom DM7866-001"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe15-exact",
+  "name": "Nike Air Max 90 Infrared 2020",
+  "sku": null,
+  "products": [
+   "Nike Air Max 90 Infrared 2015",
+   "Nike Air Max 90 Infrared 2020"
+  ],
+  "expect": "sure",
+  "right": "Nike Air Max 90 Infrared 2020",
+  "never": [
+   "Nike Air Max 90 Infrared 2015"
+  ]
+ },
+ {
+  "id": "shoe15-alias",
+  "name": "AM90 Infrared 2020",
+  "sku": null,
+  "products": [
+   "Nike Air Max 90 Infrared 2020"
+  ],
+  "expect": "sure",
+  "right": "Nike Air Max 90 Infrared 2020",
+  "never": []
+ },
+ {
+  "id": "shoe15-choice",
+  "name": "Nike Air Max 90 Infrared",
+  "sku": null,
+  "products": [
+   "Nike Air Max 90 Infrared 2015",
+   "Nike Air Max 90 Infrared 2020"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "shoe15-wrong",
+  "name": "Nike Air Max 90 Infrared 2020",
+  "sku": null,
+  "products": [
+   "Nike Air Max 90 Infrared 2015"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear1-exact",
+  "name": "Supreme Box Logo Hooded Sweatshirt Black FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Hooded Sweatshirt Red FW23",
+   "Supreme Box Logo Hooded Sweatshirt Black FW23"
+  ],
+  "expect": "sure",
+  "right": "Supreme Box Logo Hooded Sweatshirt Black FW23",
+  "never": [
+   "Supreme Box Logo Hooded Sweatshirt Red FW23"
+  ]
+ },
+ {
+  "id": "wear1-alias",
+  "name": "Supreme Bogo Hoodie Black FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Hooded Sweatshirt Black FW23"
+  ],
+  "expect": "sure",
+  "right": "Supreme Box Logo Hooded Sweatshirt Black FW23",
+  "never": []
+ },
+ {
+  "id": "wear1-choice",
+  "name": "Supreme Box Logo Hooded Sweatshirt FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Hooded Sweatshirt Red FW23",
+   "Supreme Box Logo Hooded Sweatshirt Black FW23"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear1-wrong",
+  "name": "Supreme Box Logo Hooded Sweatshirt Black FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Hooded Sweatshirt Red FW23"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear2-exact",
+  "name": "Supreme Box Logo Tee White FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Tee Black FW23",
+   "Supreme Box Logo Tee White FW23"
+  ],
+  "expect": "sure",
+  "right": "Supreme Box Logo Tee White FW23",
+  "never": [
+   "Supreme Box Logo Tee Black FW23"
+  ]
+ },
+ {
+  "id": "wear2-alias",
+  "name": "Supreme Box Logo T-Shirt White FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Tee White FW23"
+  ],
+  "expect": "sure",
+  "right": "Supreme Box Logo Tee White FW23",
+  "never": []
+ },
+ {
+  "id": "wear2-choice",
+  "name": "Supreme Box Logo Tee FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Tee Black FW23",
+   "Supreme Box Logo Tee White FW23"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear2-wrong",
+  "name": "Supreme Box Logo Tee White FW23",
+  "sku": null,
+  "products": [
+   "Supreme Box Logo Tee Black FW23"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear3-exact",
+  "name": "Supreme Small Box Tee Black SS24",
+  "sku": null,
+  "products": [
+   "Supreme Small Box Tee White SS24",
+   "Supreme Small Box Tee Black SS24"
+  ],
+  "expect": "sure",
+  "right": "Supreme Small Box Tee Black SS24",
+  "never": [
+   "Supreme Small Box Tee White SS24"
+  ]
+ },
+ {
+  "id": "wear3-alias",
+  "name": "Supreme Small Box Tee Black S/S 24",
+  "sku": null,
+  "products": [
+   "Supreme Small Box Tee Black SS24"
+  ],
+  "expect": "sure",
+  "right": "Supreme Small Box Tee Black SS24",
+  "never": []
+ },
+ {
+  "id": "wear3-choice",
+  "name": "Supreme Small Box Tee SS24",
+  "sku": null,
+  "products": [
+   "Supreme Small Box Tee White SS24",
+   "Supreme Small Box Tee Black SS24"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear3-wrong",
+  "name": "Supreme Small Box Tee Black SS24",
+  "sku": null,
+  "products": [
+   "Supreme Small Box Tee White SS24"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear4-exact",
+  "name": "Supreme Bandana Box Logo Hoodie Grey FW19",
+  "sku": null,
+  "products": [
+   "Supreme Bandana Box Logo Hoodie Pink FW19",
+   "Supreme Bandana Box Logo Hoodie Grey FW19"
+  ],
+  "expect": "sure",
+  "right": "Supreme Bandana Box Logo Hoodie Grey FW19",
+  "never": [
+   "Supreme Bandana Box Logo Hoodie Pink FW19"
+  ]
+ },
+ {
+  "id": "wear4-alias",
+  "name": "Supreme Bandana Bogo Hoodie Gray FW19",
+  "sku": null,
+  "products": [
+   "Supreme Bandana Box Logo Hoodie Grey FW19"
+  ],
+  "expect": "sure",
+  "right": "Supreme Bandana Box Logo Hoodie Grey FW19",
+  "never": []
+ },
+ {
+  "id": "wear4-choice",
+  "name": "Supreme Bandana Box Logo Hoodie FW19",
+  "sku": null,
+  "products": [
+   "Supreme Bandana Box Logo Hoodie Pink FW19",
+   "Supreme Bandana Box Logo Hoodie Grey FW19"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear4-wrong",
+  "name": "Supreme Bandana Box Logo Hoodie Grey FW19",
+  "sku": null,
+  "products": [
+   "Supreme Bandana Box Logo Hoodie Pink FW19"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear5-exact",
+  "name": "BAPE ABC Camo Shark Full Zip Hoodie Green",
+  "sku": null,
+  "products": [
+   "BAPE ABC Camo Shark Full Zip Hoodie Blue",
+   "BAPE ABC Camo Shark Full Zip Hoodie Green"
+  ],
+  "expect": "sure",
+  "right": "BAPE ABC Camo Shark Full Zip Hoodie Green",
+  "never": [
+   "BAPE ABC Camo Shark Full Zip Hoodie Blue"
+  ]
+ },
+ {
+  "id": "wear5-alias",
+  "name": "A Bathing Ape ABC Camo Shark Full Zip Hoodie Green",
+  "sku": null,
+  "products": [
+   "BAPE ABC Camo Shark Full Zip Hoodie Green"
+  ],
+  "expect": "sure",
+  "right": "BAPE ABC Camo Shark Full Zip Hoodie Green",
+  "never": []
+ },
+ {
+  "id": "wear5-choice",
+  "name": "BAPE ABC Camo Shark Full Zip Hoodie",
+  "sku": null,
+  "products": [
+   "BAPE ABC Camo Shark Full Zip Hoodie Blue",
+   "BAPE ABC Camo Shark Full Zip Hoodie Green"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear5-wrong",
+  "name": "BAPE ABC Camo Shark Full Zip Hoodie Green",
+  "sku": null,
+  "products": [
+   "BAPE ABC Camo Shark Full Zip Hoodie Blue"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear6-exact",
+  "name": "BAPE College Tee Black",
+  "sku": null,
+  "products": [
+   "BAPE College Tee White",
+   "BAPE College Tee Black"
+  ],
+  "expect": "sure",
+  "right": "BAPE College Tee Black",
+  "never": [
+   "BAPE College Tee White"
+  ]
+ },
+ {
+  "id": "wear6-alias",
+  "name": "A Bathing Ape College T-Shirt Black",
+  "sku": null,
+  "products": [
+   "BAPE College Tee Black"
+  ],
+  "expect": "sure",
+  "right": "BAPE College Tee Black",
+  "never": []
+ },
+ {
+  "id": "wear6-choice",
+  "name": "BAPE College Tee",
+  "sku": null,
+  "products": [
+   "BAPE College Tee White",
+   "BAPE College Tee Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear6-wrong",
+  "name": "BAPE College Tee Black",
+  "sku": null,
+  "products": [
+   "BAPE College Tee White"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear7-exact",
+  "name": "Fear of God Essentials Hoodie Light Oatmeal",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Hoodie Dark Oatmeal",
+   "Fear of God Essentials Hoodie Light Oatmeal"
+  ],
+  "expect": "sure",
+  "right": "Fear of God Essentials Hoodie Light Oatmeal",
+  "never": [
+   "Fear of God Essentials Hoodie Dark Oatmeal"
+  ]
+ },
+ {
+  "id": "wear7-alias",
+  "name": "FOG Essentials Hoodie Light Oatmeal",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Hoodie Light Oatmeal"
+  ],
+  "expect": "sure",
+  "right": "Fear of God Essentials Hoodie Light Oatmeal",
+  "never": []
+ },
+ {
+  "id": "wear7-choice",
+  "name": "Fear of God Essentials Hoodie",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Hoodie Dark Oatmeal",
+   "Fear of God Essentials Hoodie Light Oatmeal"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear7-wrong",
+  "name": "Fear of God Essentials Hoodie Light Oatmeal",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Hoodie Dark Oatmeal"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear8-exact",
+  "name": "Fear of God Essentials Sweatpants Black SS22",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Sweatpants Stretch Limo SS22",
+   "Fear of God Essentials Sweatpants Black SS22"
+  ],
+  "expect": "sure",
+  "right": "Fear of God Essentials Sweatpants Black SS22",
+  "never": [
+   "Fear of God Essentials Sweatpants Stretch Limo SS22"
+  ]
+ },
+ {
+  "id": "wear8-alias",
+  "name": "FOG Essentials Sweatpants Black SS22",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Sweatpants Black SS22"
+  ],
+  "expect": "sure",
+  "right": "Fear of God Essentials Sweatpants Black SS22",
+  "never": []
+ },
+ {
+  "id": "wear8-choice",
+  "name": "Fear of God Essentials Sweatpants SS22",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Sweatpants Stretch Limo SS22",
+   "Fear of God Essentials Sweatpants Black SS22"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear8-wrong",
+  "name": "Fear of God Essentials Sweatpants Black SS22",
+  "sku": null,
+  "products": [
+   "Fear of God Essentials Sweatpants Stretch Limo SS22"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear9-exact",
+  "name": "Stüssy Basic Tee White",
+  "sku": null,
+  "products": [
+   "Stüssy Basic Tee Black",
+   "Stüssy Basic Tee White"
+  ],
+  "expect": "sure",
+  "right": "Stüssy Basic Tee White",
+  "never": [
+   "Stüssy Basic Tee Black"
+  ]
+ },
+ {
+  "id": "wear9-alias",
+  "name": "Stussy Basic T-Shirt White",
+  "sku": null,
+  "products": [
+   "Stüssy Basic Tee White"
+  ],
+  "expect": "sure",
+  "right": "Stüssy Basic Tee White",
+  "never": []
+ },
+ {
+  "id": "wear9-choice",
+  "name": "Stüssy Basic Tee",
+  "sku": null,
+  "products": [
+   "Stüssy Basic Tee Black",
+   "Stüssy Basic Tee White"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear9-wrong",
+  "name": "Stüssy Basic Tee White",
+  "sku": null,
+  "products": [
+   "Stüssy Basic Tee Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear10-exact",
+  "name": "Stussy 8 Ball Sherpa Jacket Natural",
+  "sku": null,
+  "products": [
+   "Stussy 8 Ball Sherpa Jacket Green",
+   "Stussy 8 Ball Sherpa Jacket Natural"
+  ],
+  "expect": "sure",
+  "right": "Stussy 8 Ball Sherpa Jacket Natural",
+  "never": [
+   "Stussy 8 Ball Sherpa Jacket Green"
+  ]
+ },
+ {
+  "id": "wear10-alias",
+  "name": "Stüssy Eight Ball Sherpa Jacket Natural",
+  "sku": null,
+  "products": [
+   "Stussy 8 Ball Sherpa Jacket Natural"
+  ],
+  "expect": "sure",
+  "right": "Stussy 8 Ball Sherpa Jacket Natural",
+  "never": []
+ },
+ {
+  "id": "wear10-choice",
+  "name": "Stussy 8 Ball Sherpa Jacket",
+  "sku": null,
+  "products": [
+   "Stussy 8 Ball Sherpa Jacket Green",
+   "Stussy 8 Ball Sherpa Jacket Natural"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear10-wrong",
+  "name": "Stussy 8 Ball Sherpa Jacket Natural",
+  "sku": null,
+  "products": [
+   "Stussy 8 Ball Sherpa Jacket Green"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear11-exact",
+  "name": "Chrome Hearts Horseshoe Tee Black",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Horseshoe Tee White",
+   "Chrome Hearts Horseshoe Tee Black"
+  ],
+  "expect": "sure",
+  "right": "Chrome Hearts Horseshoe Tee Black",
+  "never": [
+   "Chrome Hearts Horseshoe Tee White"
+  ]
+ },
+ {
+  "id": "wear11-alias",
+  "name": "Chrome Hearts Horseshoe T-Shirt Black",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Horseshoe Tee Black"
+  ],
+  "expect": "sure",
+  "right": "Chrome Hearts Horseshoe Tee Black",
+  "never": []
+ },
+ {
+  "id": "wear11-choice",
+  "name": "Chrome Hearts Horseshoe Tee",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Horseshoe Tee White",
+   "Chrome Hearts Horseshoe Tee Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear11-wrong",
+  "name": "Chrome Hearts Horseshoe Tee Black",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Horseshoe Tee White"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear12-exact",
+  "name": "Chrome Hearts Matty Boy Sex Records Hoodie Red",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Matty Boy Sex Records Hoodie Black",
+   "Chrome Hearts Matty Boy Sex Records Hoodie Red"
+  ],
+  "expect": "sure",
+  "right": "Chrome Hearts Matty Boy Sex Records Hoodie Red",
+  "never": [
+   "Chrome Hearts Matty Boy Sex Records Hoodie Black"
+  ]
+ },
+ {
+  "id": "wear12-alias",
+  "name": "Chrome Hearts Matty Boy Sex Records Hooded Sweatshirt Red",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Matty Boy Sex Records Hoodie Red"
+  ],
+  "expect": "sure",
+  "right": "Chrome Hearts Matty Boy Sex Records Hoodie Red",
+  "never": []
+ },
+ {
+  "id": "wear12-choice",
+  "name": "Chrome Hearts Matty Boy Sex Records Hoodie",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Matty Boy Sex Records Hoodie Black",
+   "Chrome Hearts Matty Boy Sex Records Hoodie Red"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear12-wrong",
+  "name": "Chrome Hearts Matty Boy Sex Records Hoodie Red",
+  "sku": null,
+  "products": [
+   "Chrome Hearts Matty Boy Sex Records Hoodie Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear13-exact",
+  "name": "Nike Tech Fleece Windrunner Full Zip Hoodie Black",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Grey",
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Black"
+  ],
+  "expect": "sure",
+  "right": "Nike Tech Fleece Windrunner Full Zip Hoodie Black",
+  "never": [
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Grey"
+  ]
+ },
+ {
+  "id": "wear13-alias",
+  "name": "Nike Tech Fleece Windrunner Full-Zip Hoodie Blk",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Black"
+  ],
+  "expect": "sure",
+  "right": "Nike Tech Fleece Windrunner Full Zip Hoodie Black",
+  "never": []
+ },
+ {
+  "id": "wear13-choice",
+  "name": "Nike Tech Fleece Windrunner Full Zip Hoodie",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Grey",
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear13-wrong",
+  "name": "Nike Tech Fleece Windrunner Full Zip Hoodie Black",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Windrunner Full Zip Hoodie Grey"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear14-exact",
+  "name": "Nike Tech Fleece Joggers Grey",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Joggers Black",
+   "Nike Tech Fleece Joggers Grey"
+  ],
+  "expect": "sure",
+  "right": "Nike Tech Fleece Joggers Grey",
+  "never": [
+   "Nike Tech Fleece Joggers Black"
+  ]
+ },
+ {
+  "id": "wear14-alias",
+  "name": "Nike Tech Fleece Jogger Pants Gray",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Joggers Grey"
+  ],
+  "expect": "sure",
+  "right": "Nike Tech Fleece Joggers Grey",
+  "never": []
+ },
+ {
+  "id": "wear14-choice",
+  "name": "Nike Tech Fleece Joggers",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Joggers Black",
+   "Nike Tech Fleece Joggers Grey"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear14-wrong",
+  "name": "Nike Tech Fleece Joggers Grey",
+  "sku": null,
+  "products": [
+   "Nike Tech Fleece Joggers Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear15-exact",
+  "name": "Supreme Cross Box Logo Tee Black FW20",
+  "sku": null,
+  "products": [
+   "Supreme Cross Box Logo Tee Navy FW20",
+   "Supreme Cross Box Logo Tee Black FW20"
+  ],
+  "expect": "sure",
+  "right": "Supreme Cross Box Logo Tee Black FW20",
+  "never": [
+   "Supreme Cross Box Logo Tee Navy FW20"
+  ]
+ },
+ {
+  "id": "wear15-alias",
+  "name": "Supreme Cross Bogo Tee Black FW20",
+  "sku": null,
+  "products": [
+   "Supreme Cross Box Logo Tee Black FW20"
+  ],
+  "expect": "sure",
+  "right": "Supreme Cross Box Logo Tee Black FW20",
+  "never": []
+ },
+ {
+  "id": "wear15-choice",
+  "name": "Supreme Cross Box Logo Tee FW20",
+  "sku": null,
+  "products": [
+   "Supreme Cross Box Logo Tee Navy FW20",
+   "Supreme Cross Box Logo Tee Black FW20"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "wear15-wrong",
+  "name": "Supreme Cross Box Logo Tee Black FW20",
+  "sku": null,
+  "products": [
+   "Supreme Cross Box Logo Tee Navy FW20"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear1-exact",
+  "name": "Rolex Submariner Date 126610LN",
+  "sku": null,
+  "products": [
+   "Rolex Submariner Date 116610LN",
+   "Rolex Submariner Date 126610LN"
+  ],
+  "expect": "sure",
+  "right": "Rolex Submariner Date 126610LN",
+  "never": [
+   "Rolex Submariner Date 116610LN"
+  ]
+ },
+ {
+  "id": "gear1-alias",
+  "name": "Rolex Sub Date 126610LN",
+  "sku": null,
+  "products": [
+   "Rolex Submariner Date 126610LN"
+  ],
+  "expect": "sure",
+  "right": "Rolex Submariner Date 126610LN",
+  "never": []
+ },
+ {
+  "id": "gear1-choice",
+  "name": "Rolex Submariner Date",
+  "sku": null,
+  "products": [
+   "Rolex Submariner Date 116610LN",
+   "Rolex Submariner Date 126610LN"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear1-wrong",
+  "name": "Rolex Submariner Date 126610LN",
+  "sku": null,
+  "products": [
+   "Rolex Submariner Date 116610LN"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear2-exact",
+  "name": "Rolex GMT-Master II Pepsi 126710BLRO Jubilee",
+  "sku": null,
+  "products": [
+   "Rolex GMT-Master II Pepsi 126710BLRO Oyster",
+   "Rolex GMT-Master II Pepsi 126710BLRO Jubilee"
+  ],
+  "expect": "sure",
+  "right": "Rolex GMT-Master II Pepsi 126710BLRO Jubilee",
+  "never": [
+   "Rolex GMT-Master II Pepsi 126710BLRO Oyster"
+  ]
+ },
+ {
+  "id": "gear2-alias",
+  "name": "Rolex GMT Master 2 Pepsi 126710BLRO Jubilee",
+  "sku": null,
+  "products": [
+   "Rolex GMT-Master II Pepsi 126710BLRO Jubilee"
+  ],
+  "expect": "sure",
+  "right": "Rolex GMT-Master II Pepsi 126710BLRO Jubilee",
+  "never": []
+ },
+ {
+  "id": "gear2-choice",
+  "name": "Rolex GMT-Master II Pepsi 126710BLRO",
+  "sku": null,
+  "products": [
+   "Rolex GMT-Master II Pepsi 126710BLRO Oyster",
+   "Rolex GMT-Master II Pepsi 126710BLRO Jubilee"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear2-wrong",
+  "name": "Rolex GMT-Master II Pepsi 126710BLRO Jubilee",
+  "sku": null,
+  "products": [
+   "Rolex GMT-Master II Pepsi 126710BLRO Oyster"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear3-exact",
+  "name": "Rolex Datejust 41 126334 Blue Dial",
+  "sku": null,
+  "products": [
+   "Rolex Datejust 41 126334 Black Dial",
+   "Rolex Datejust 41 126334 Blue Dial"
+  ],
+  "expect": "sure",
+  "right": "Rolex Datejust 41 126334 Blue Dial",
+  "never": [
+   "Rolex Datejust 41 126334 Black Dial"
+  ]
+ },
+ {
+  "id": "gear3-alias",
+  "name": "Rolex DJ41 126334 Blue Dial",
+  "sku": null,
+  "products": [
+   "Rolex Datejust 41 126334 Blue Dial"
+  ],
+  "expect": "sure",
+  "right": "Rolex Datejust 41 126334 Blue Dial",
+  "never": []
+ },
+ {
+  "id": "gear3-choice",
+  "name": "Rolex Datejust 41 126334 Dial",
+  "sku": null,
+  "products": [
+   "Rolex Datejust 41 126334 Black Dial",
+   "Rolex Datejust 41 126334 Blue Dial"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear3-wrong",
+  "name": "Rolex Datejust 41 126334 Blue Dial",
+  "sku": null,
+  "products": [
+   "Rolex Datejust 41 126334 Black Dial"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear4-exact",
+  "name": "Rolex Daytona 116500LN White Dial",
+  "sku": null,
+  "products": [
+   "Rolex Daytona 116500LN Black Dial",
+   "Rolex Daytona 116500LN White Dial"
+  ],
+  "expect": "sure",
+  "right": "Rolex Daytona 116500LN White Dial",
+  "never": [
+   "Rolex Daytona 116500LN Black Dial"
+  ]
+ },
+ {
+  "id": "gear4-alias",
+  "name": "Rolex Daytona Panda 116500LN",
+  "sku": null,
+  "products": [
+   "Rolex Daytona 116500LN White Dial"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Rolex Daytona 116500LN White Dial",
+  "never": []
+ },
+ {
+  "id": "gear4-choice",
+  "name": "Rolex Daytona 116500LN Dial",
+  "sku": null,
+  "products": [
+   "Rolex Daytona 116500LN Black Dial",
+   "Rolex Daytona 116500LN White Dial"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear4-wrong",
+  "name": "Rolex Daytona 116500LN White Dial",
+  "sku": null,
+  "products": [
+   "Rolex Daytona 116500LN Black Dial"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear5-exact",
+  "name": "Omega Speedmaster Moonwatch Professional Sapphire",
+  "sku": null,
+  "products": [
+   "Omega Speedmaster Moonwatch Professional Hesalite",
+   "Omega Speedmaster Moonwatch Professional Sapphire"
+  ],
+  "expect": "sure",
+  "right": "Omega Speedmaster Moonwatch Professional Sapphire",
+  "never": [
+   "Omega Speedmaster Moonwatch Professional Hesalite"
+  ]
+ },
+ {
+  "id": "gear5-alias",
+  "name": "Omega Speedy Pro Moonwatch Sapphire",
+  "sku": null,
+  "products": [
+   "Omega Speedmaster Moonwatch Professional Sapphire"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Omega Speedmaster Moonwatch Professional Sapphire",
+  "never": []
+ },
+ {
+  "id": "gear5-choice",
+  "name": "Omega Speedmaster Moonwatch Professional",
+  "sku": null,
+  "products": [
+   "Omega Speedmaster Moonwatch Professional Hesalite",
+   "Omega Speedmaster Moonwatch Professional Sapphire"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear5-wrong",
+  "name": "Omega Speedmaster Moonwatch Professional Sapphire",
+  "sku": null,
+  "products": [
+   "Omega Speedmaster Moonwatch Professional Hesalite"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear6-exact",
+  "name": "Omega x Swatch MoonSwatch Mission to Mars",
+  "sku": null,
+  "products": [
+   "Omega x Swatch MoonSwatch Mission to Mercury",
+   "Omega x Swatch MoonSwatch Mission to Mars"
+  ],
+  "expect": "sure",
+  "right": "Omega x Swatch MoonSwatch Mission to Mars",
+  "never": [
+   "Omega x Swatch MoonSwatch Mission to Mercury"
+  ]
+ },
+ {
+  "id": "gear6-alias",
+  "name": "Swatch Omega Mission Mars Moonswatch",
+  "sku": null,
+  "products": [
+   "Omega x Swatch MoonSwatch Mission to Mars"
+  ],
+  "expect": "sure",
+  "right": "Omega x Swatch MoonSwatch Mission to Mars",
+  "never": []
+ },
+ {
+  "id": "gear6-choice",
+  "name": "Omega x Swatch MoonSwatch Mission to",
+  "sku": null,
+  "products": [
+   "Omega x Swatch MoonSwatch Mission to Mercury",
+   "Omega x Swatch MoonSwatch Mission to Mars"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear6-wrong",
+  "name": "Omega x Swatch MoonSwatch Mission to Mars",
+  "sku": null,
+  "products": [
+   "Omega x Swatch MoonSwatch Mission to Mercury"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear7-exact",
+  "name": "Casio G-Shock GA-2100-1A1",
+  "sku": null,
+  "products": [
+   "Casio G-Shock GA-2100-1A4",
+   "Casio G-Shock GA-2100-1A1"
+  ],
+  "expect": "sure",
+  "right": "Casio G-Shock GA-2100-1A1",
+  "never": [
+   "Casio G-Shock GA-2100-1A4"
+  ]
+ },
+ {
+  "id": "gear7-alias",
+  "name": "Casio G Shock GA2100-1A1",
+  "sku": null,
+  "products": [
+   "Casio G-Shock GA-2100-1A1"
+  ],
+  "expect": "sure",
+  "right": "Casio G-Shock GA-2100-1A1",
+  "never": []
+ },
+ {
+  "id": "gear7-choice",
+  "name": "Casio G-Shock GA-2100-",
+  "sku": null,
+  "products": [
+   "Casio G-Shock GA-2100-1A4",
+   "Casio G-Shock GA-2100-1A1"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear7-wrong",
+  "name": "Casio G-Shock GA-2100-1A1",
+  "sku": null,
+  "products": [
+   "Casio G-Shock GA-2100-1A4"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear8-exact",
+  "name": "Seiko 5 Sports SRPD55",
+  "sku": null,
+  "products": [
+   "Seiko 5 Sports SRPD51",
+   "Seiko 5 Sports SRPD55"
+  ],
+  "expect": "sure",
+  "right": "Seiko 5 Sports SRPD55",
+  "never": [
+   "Seiko 5 Sports SRPD51"
+  ]
+ },
+ {
+  "id": "gear8-alias",
+  "name": "Seiko 5 Sports SRPD55K1",
+  "sku": null,
+  "products": [
+   "Seiko 5 Sports SRPD55"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Seiko 5 Sports SRPD55",
+  "never": []
+ },
+ {
+  "id": "gear8-choice",
+  "name": "Seiko 5 Sports",
+  "sku": null,
+  "products": [
+   "Seiko 5 Sports SRPD51",
+   "Seiko 5 Sports SRPD55"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear8-wrong",
+  "name": "Seiko 5 Sports SRPD55",
+  "sku": null,
+  "products": [
+   "Seiko 5 Sports SRPD51"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear9-exact",
+  "name": "Cartier Tank Must Large Steel",
+  "sku": null,
+  "products": [
+   "Cartier Tank Must Small Steel",
+   "Cartier Tank Must Large Steel"
+  ],
+  "expect": "sure",
+  "right": "Cartier Tank Must Large Steel",
+  "never": [
+   "Cartier Tank Must Small Steel"
+  ]
+ },
+ {
+  "id": "gear9-alias",
+  "name": "Cartier Tank Must Large Stainless Steel",
+  "sku": null,
+  "products": [
+   "Cartier Tank Must Large Steel"
+  ],
+  "expect": "sure",
+  "right": "Cartier Tank Must Large Steel",
+  "never": []
+ },
+ {
+  "id": "gear9-choice",
+  "name": "Cartier Tank Must Steel",
+  "sku": null,
+  "products": [
+   "Cartier Tank Must Small Steel",
+   "Cartier Tank Must Large Steel"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear9-wrong",
+  "name": "Cartier Tank Must Large Steel",
+  "sku": null,
+  "products": [
+   "Cartier Tank Must Small Steel"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear10-exact",
+  "name": "Louis Vuitton Neverfull MM Monogram",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Neverfull GM Monogram",
+   "Louis Vuitton Neverfull MM Monogram"
+  ],
+  "expect": "sure",
+  "right": "Louis Vuitton Neverfull MM Monogram",
+  "never": [
+   "Louis Vuitton Neverfull GM Monogram"
+  ]
+ },
+ {
+  "id": "gear10-alias",
+  "name": "LV Neverfull MM Monogram",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Neverfull MM Monogram"
+  ],
+  "expect": "sure",
+  "right": "Louis Vuitton Neverfull MM Monogram",
+  "never": []
+ },
+ {
+  "id": "gear10-choice",
+  "name": "Louis Vuitton Neverfull Monogram",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Neverfull GM Monogram",
+   "Louis Vuitton Neverfull MM Monogram"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear10-wrong",
+  "name": "Louis Vuitton Neverfull MM Monogram",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Neverfull GM Monogram"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear11-exact",
+  "name": "Louis Vuitton Speedy 30 Damier Ebene",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Speedy 25 Damier Ebene",
+   "Louis Vuitton Speedy 30 Damier Ebene"
+  ],
+  "expect": "sure",
+  "right": "Louis Vuitton Speedy 30 Damier Ebene",
+  "never": [
+   "Louis Vuitton Speedy 25 Damier Ebene"
+  ]
+ },
+ {
+  "id": "gear11-alias",
+  "name": "LV Speedy 30 Damier Ebene",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Speedy 30 Damier Ebene"
+  ],
+  "expect": "sure",
+  "right": "Louis Vuitton Speedy 30 Damier Ebene",
+  "never": []
+ },
+ {
+  "id": "gear11-choice",
+  "name": "Louis Vuitton Speedy Damier Ebene",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Speedy 25 Damier Ebene",
+   "Louis Vuitton Speedy 30 Damier Ebene"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear11-wrong",
+  "name": "Louis Vuitton Speedy 30 Damier Ebene",
+  "sku": null,
+  "products": [
+   "Louis Vuitton Speedy 25 Damier Ebene"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear12-exact",
+  "name": "Gucci GG Marmont Small Shoulder Bag Black",
+  "sku": null,
+  "products": [
+   "Gucci GG Marmont Medium Shoulder Bag Black",
+   "Gucci GG Marmont Small Shoulder Bag Black"
+  ],
+  "expect": "sure",
+  "right": "Gucci GG Marmont Small Shoulder Bag Black",
+  "never": [
+   "Gucci GG Marmont Medium Shoulder Bag Black"
+  ]
+ },
+ {
+  "id": "gear12-alias",
+  "name": "Gucci GG Marmont Small Shoulder Bag Blk",
+  "sku": null,
+  "products": [
+   "Gucci GG Marmont Small Shoulder Bag Black"
+  ],
+  "expect": "sure",
+  "right": "Gucci GG Marmont Small Shoulder Bag Black",
+  "never": []
+ },
+ {
+  "id": "gear12-choice",
+  "name": "Gucci GG Marmont Shoulder Bag Black",
+  "sku": null,
+  "products": [
+   "Gucci GG Marmont Medium Shoulder Bag Black",
+   "Gucci GG Marmont Small Shoulder Bag Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear12-wrong",
+  "name": "Gucci GG Marmont Small Shoulder Bag Black",
+  "sku": null,
+  "products": [
+   "Gucci GG Marmont Medium Shoulder Bag Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear13-exact",
+  "name": "Hermès Birkin 30 Togo Gold",
+  "sku": null,
+  "products": [
+   "Hermès Birkin 30 Togo Noir",
+   "Hermès Birkin 30 Togo Gold"
+  ],
+  "expect": "sure",
+  "right": "Hermès Birkin 30 Togo Gold",
+  "never": [
+   "Hermès Birkin 30 Togo Noir"
+  ]
+ },
+ {
+  "id": "gear13-alias",
+  "name": "Hermes Birkin 30 Gold Togo Leather",
+  "sku": null,
+  "products": [
+   "Hermès Birkin 30 Togo Gold"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Hermès Birkin 30 Togo Gold",
+  "never": []
+ },
+ {
+  "id": "gear13-choice",
+  "name": "Hermès Birkin 30 Togo",
+  "sku": null,
+  "products": [
+   "Hermès Birkin 30 Togo Noir",
+   "Hermès Birkin 30 Togo Gold"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear13-wrong",
+  "name": "Hermès Birkin 30 Togo Gold",
+  "sku": null,
+  "products": [
+   "Hermès Birkin 30 Togo Noir"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear14-exact",
+  "name": "Ray-Ban Wayfarer RB2140 901 50mm",
+  "sku": null,
+  "products": [
+   "Ray-Ban Wayfarer RB2140 901 54mm",
+   "Ray-Ban Wayfarer RB2140 901 50mm"
+  ],
+  "expect": "sure",
+  "right": "Ray-Ban Wayfarer RB2140 901 50mm",
+  "never": [
+   "Ray-Ban Wayfarer RB2140 901 54mm"
+  ]
+ },
+ {
+  "id": "gear14-alias",
+  "name": "Ray Ban Wayfarer RB2140 901 50 mm",
+  "sku": null,
+  "products": [
+   "Ray-Ban Wayfarer RB2140 901 50mm"
+  ],
+  "expect": "sure",
+  "right": "Ray-Ban Wayfarer RB2140 901 50mm",
+  "never": []
+ },
+ {
+  "id": "gear14-choice",
+  "name": "Ray-Ban Wayfarer RB2140 901",
+  "sku": null,
+  "products": [
+   "Ray-Ban Wayfarer RB2140 901 54mm",
+   "Ray-Ban Wayfarer RB2140 901 50mm"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear14-wrong",
+  "name": "Ray-Ban Wayfarer RB2140 901 50mm",
+  "sku": null,
+  "products": [
+   "Ray-Ban Wayfarer RB2140 901 54mm"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear15-exact",
+  "name": "Supreme Shoulder Bag Black SS18",
+  "sku": null,
+  "products": [
+   "Supreme Shoulder Bag Red SS18",
+   "Supreme Shoulder Bag Black SS18"
+  ],
+  "expect": "sure",
+  "right": "Supreme Shoulder Bag Black SS18",
+  "never": [
+   "Supreme Shoulder Bag Red SS18"
+  ]
+ },
+ {
+  "id": "gear15-alias",
+  "name": "Supreme Shoulder Bag Black S/S18",
+  "sku": null,
+  "products": [
+   "Supreme Shoulder Bag Black SS18"
+  ],
+  "expect": "sure",
+  "right": "Supreme Shoulder Bag Black SS18",
+  "never": []
+ },
+ {
+  "id": "gear15-choice",
+  "name": "Supreme Shoulder Bag SS18",
+  "sku": null,
+  "products": [
+   "Supreme Shoulder Bag Red SS18",
+   "Supreme Shoulder Bag Black SS18"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "gear15-wrong",
+  "name": "Supreme Shoulder Bag Black SS18",
+  "sku": null,
+  "products": [
+   "Supreme Shoulder Bag Red SS18"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect1-exact",
+  "name": "Medicom Bearbrick KAWS Dissected Grey 1000%",
+  "sku": null,
+  "products": [
+   "Medicom Bearbrick KAWS Dissected Grey 400%",
+   "Medicom Bearbrick KAWS Dissected Grey 1000%"
+  ],
+  "expect": "sure",
+  "right": "Medicom Bearbrick KAWS Dissected Grey 1000%",
+  "never": [
+   "Medicom Bearbrick KAWS Dissected Grey 400%"
+  ]
+ },
+ {
+  "id": "collect1-alias",
+  "name": "Medicom Be@rbrick KAWS Dissected Gray 1000%",
+  "sku": null,
+  "products": [
+   "Medicom Bearbrick KAWS Dissected Grey 1000%"
+  ],
+  "expect": "sure",
+  "right": "Medicom Bearbrick KAWS Dissected Grey 1000%",
+  "never": []
+ },
+ {
+  "id": "collect1-choice",
+  "name": "Medicom Bearbrick KAWS Dissected Grey",
+  "sku": null,
+  "products": [
+   "Medicom Bearbrick KAWS Dissected Grey 400%",
+   "Medicom Bearbrick KAWS Dissected Grey 1000%"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect1-wrong",
+  "name": "Medicom Bearbrick KAWS Dissected Grey 1000%",
+  "sku": null,
+  "products": [
+   "Medicom Bearbrick KAWS Dissected Grey 400%"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect2-exact",
+  "name": "Bearbrick Andy Warhol Marilyn Monroe 400%",
+  "sku": null,
+  "products": [
+   "Bearbrick Andy Warhol Marilyn Monroe 1000%",
+   "Bearbrick Andy Warhol Marilyn Monroe 400%"
+  ],
+  "expect": "sure",
+  "right": "Bearbrick Andy Warhol Marilyn Monroe 400%",
+  "never": [
+   "Bearbrick Andy Warhol Marilyn Monroe 1000%"
+  ]
+ },
+ {
+  "id": "collect2-alias",
+  "name": "Be@rbrick Andy Warhol Marilyn Monroe 400%",
+  "sku": null,
+  "products": [
+   "Bearbrick Andy Warhol Marilyn Monroe 400%"
+  ],
+  "expect": "sure",
+  "right": "Bearbrick Andy Warhol Marilyn Monroe 400%",
+  "never": []
+ },
+ {
+  "id": "collect2-choice",
+  "name": "Bearbrick Andy Warhol Marilyn Monroe",
+  "sku": null,
+  "products": [
+   "Bearbrick Andy Warhol Marilyn Monroe 1000%",
+   "Bearbrick Andy Warhol Marilyn Monroe 400%"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect2-wrong",
+  "name": "Bearbrick Andy Warhol Marilyn Monroe 400%",
+  "sku": null,
+  "products": [
+   "Bearbrick Andy Warhol Marilyn Monroe 1000%"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect3-exact",
+  "name": "Bearbrick BAPE ABC Camo Green 1000%",
+  "sku": null,
+  "products": [
+   "Bearbrick BAPE ABC Camo Blue 1000%",
+   "Bearbrick BAPE ABC Camo Green 1000%"
+  ],
+  "expect": "sure",
+  "right": "Bearbrick BAPE ABC Camo Green 1000%",
+  "never": [
+   "Bearbrick BAPE ABC Camo Blue 1000%"
+  ]
+ },
+ {
+  "id": "collect3-alias",
+  "name": "Be@rbrick BAPE ABC Camo Green 1000%",
+  "sku": null,
+  "products": [
+   "Bearbrick BAPE ABC Camo Green 1000%"
+  ],
+  "expect": "sure",
+  "right": "Bearbrick BAPE ABC Camo Green 1000%",
+  "never": []
+ },
+ {
+  "id": "collect3-choice",
+  "name": "Bearbrick BAPE ABC Camo 1000%",
+  "sku": null,
+  "products": [
+   "Bearbrick BAPE ABC Camo Blue 1000%",
+   "Bearbrick BAPE ABC Camo Green 1000%"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect3-wrong",
+  "name": "Bearbrick BAPE ABC Camo Green 1000%",
+  "sku": null,
+  "products": [
+   "Bearbrick BAPE ABC Camo Blue 1000%"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect4-exact",
+  "name": "KAWS Companion Open Edition Brown",
+  "sku": null,
+  "products": [
+   "KAWS Companion Open Edition Black",
+   "KAWS Companion Open Edition Brown"
+  ],
+  "expect": "sure",
+  "right": "KAWS Companion Open Edition Brown",
+  "never": [
+   "KAWS Companion Open Edition Black"
+  ]
+ },
+ {
+  "id": "collect4-alias",
+  "name": "KAWS Brown Companion Open Edition",
+  "sku": null,
+  "products": [
+   "KAWS Companion Open Edition Brown"
+  ],
+  "expect": "sure",
+  "right": "KAWS Companion Open Edition Brown",
+  "never": []
+ },
+ {
+  "id": "collect4-choice",
+  "name": "KAWS Companion Open Edition",
+  "sku": null,
+  "products": [
+   "KAWS Companion Open Edition Black",
+   "KAWS Companion Open Edition Brown"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect4-wrong",
+  "name": "KAWS Companion Open Edition Brown",
+  "sku": null,
+  "products": [
+   "KAWS Companion Open Edition Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect5-exact",
+  "name": "KAWS Holiday Japan Grey",
+  "sku": null,
+  "products": [
+   "KAWS Holiday Japan Brown",
+   "KAWS Holiday Japan Grey"
+  ],
+  "expect": "sure",
+  "right": "KAWS Holiday Japan Grey",
+  "never": [
+   "KAWS Holiday Japan Brown"
+  ]
+ },
+ {
+  "id": "collect5-alias",
+  "name": "KAWS Japan Holiday Gray",
+  "sku": null,
+  "products": [
+   "KAWS Holiday Japan Grey"
+  ],
+  "expect": "sure",
+  "right": "KAWS Holiday Japan Grey",
+  "never": []
+ },
+ {
+  "id": "collect5-choice",
+  "name": "KAWS Holiday Japan",
+  "sku": null,
+  "products": [
+   "KAWS Holiday Japan Brown",
+   "KAWS Holiday Japan Grey"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect5-wrong",
+  "name": "KAWS Holiday Japan Grey",
+  "sku": null,
+  "products": [
+   "KAWS Holiday Japan Brown"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect6-exact",
+  "name": "KAWS Take Blue",
+  "sku": null,
+  "products": [
+   "KAWS Take Pink",
+   "KAWS Take Blue"
+  ],
+  "expect": "sure",
+  "right": "KAWS Take Blue",
+  "never": [
+   "KAWS Take Pink"
+  ]
+ },
+ {
+  "id": "collect6-alias",
+  "name": "KAWS TAKE Blue Vinyl Figure",
+  "sku": null,
+  "products": [
+   "KAWS Take Blue"
+  ],
+  "expect": "sure",
+  "right": "KAWS Take Blue",
+  "never": []
+ },
+ {
+  "id": "collect6-choice",
+  "name": "KAWS Take",
+  "sku": null,
+  "products": [
+   "KAWS Take Pink",
+   "KAWS Take Blue"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect6-wrong",
+  "name": "KAWS Take Blue",
+  "sku": null,
+  "products": [
+   "KAWS Take Pink"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect7-exact",
+  "name": "KAWS BFF Black",
+  "sku": null,
+  "products": [
+   "KAWS BFF Pink",
+   "KAWS BFF Black"
+  ],
+  "expect": "sure",
+  "right": "KAWS BFF Black",
+  "never": [
+   "KAWS BFF Pink"
+  ]
+ },
+ {
+  "id": "collect7-alias",
+  "name": "KAWS BFF Black Vinyl Figure",
+  "sku": null,
+  "products": [
+   "KAWS BFF Black"
+  ],
+  "expect": "sure",
+  "right": "KAWS BFF Black",
+  "never": []
+ },
+ {
+  "id": "collect7-choice",
+  "name": "KAWS BFF",
+  "sku": null,
+  "products": [
+   "KAWS BFF Pink",
+   "KAWS BFF Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect7-wrong",
+  "name": "KAWS BFF Black",
+  "sku": null,
+  "products": [
+   "KAWS BFF Pink"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect8-exact",
+  "name": "Funko Pop Star Wars Darth Vader 01",
+  "sku": null,
+  "products": [
+   "Funko Pop Star Wars Darth Vader 157",
+   "Funko Pop Star Wars Darth Vader 01"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Star Wars Darth Vader 01",
+  "never": [
+   "Funko Pop Star Wars Darth Vader 157"
+  ]
+ },
+ {
+  "id": "collect8-alias",
+  "name": "Funko POP! Star Wars Darth Vader #01",
+  "sku": null,
+  "products": [
+   "Funko Pop Star Wars Darth Vader 01"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Star Wars Darth Vader 01",
+  "never": []
+ },
+ {
+  "id": "collect8-choice",
+  "name": "Funko Pop Star Wars Darth Vader",
+  "sku": null,
+  "products": [
+   "Funko Pop Star Wars Darth Vader 157",
+   "Funko Pop Star Wars Darth Vader 01"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect8-wrong",
+  "name": "Funko Pop Star Wars Darth Vader 01",
+  "sku": null,
+  "products": [
+   "Funko Pop Star Wars Darth Vader 157"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect9-exact",
+  "name": "Funko Pop One Piece Monkey D Luffy 98",
+  "sku": null,
+  "products": [
+   "Funko Pop One Piece Monkey D Luffy 921",
+   "Funko Pop One Piece Monkey D Luffy 98"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop One Piece Monkey D Luffy 98",
+  "never": [
+   "Funko Pop One Piece Monkey D Luffy 921"
+  ]
+ },
+ {
+  "id": "collect9-alias",
+  "name": "Funko Pop One Piece Luffy #98",
+  "sku": null,
+  "products": [
+   "Funko Pop One Piece Monkey D Luffy 98"
+  ],
+  "expect": [
+   "sure",
+   "ask",
+   "none"
+  ],
+  "right": "Funko Pop One Piece Monkey D Luffy 98",
+  "never": []
+ },
+ {
+  "id": "collect9-choice",
+  "name": "Funko Pop One Piece Monkey D Luffy",
+  "sku": null,
+  "products": [
+   "Funko Pop One Piece Monkey D Luffy 921",
+   "Funko Pop One Piece Monkey D Luffy 98"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect9-wrong",
+  "name": "Funko Pop One Piece Monkey D Luffy 98",
+  "sku": null,
+  "products": [
+   "Funko Pop One Piece Monkey D Luffy 921"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect10-exact",
+  "name": "Funko Pop Marvel Spider-Man 03",
+  "sku": null,
+  "products": [
+   "Funko Pop Marvel Spider-Man 1160",
+   "Funko Pop Marvel Spider-Man 03"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Marvel Spider-Man 03",
+  "never": [
+   "Funko Pop Marvel Spider-Man 1160"
+  ]
+ },
+ {
+  "id": "collect10-alias",
+  "name": "Funko Pop Marvel Spiderman #03",
+  "sku": null,
+  "products": [
+   "Funko Pop Marvel Spider-Man 03"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Marvel Spider-Man 03",
+  "never": []
+ },
+ {
+  "id": "collect10-choice",
+  "name": "Funko Pop Marvel Spider-Man",
+  "sku": null,
+  "products": [
+   "Funko Pop Marvel Spider-Man 1160",
+   "Funko Pop Marvel Spider-Man 03"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect10-wrong",
+  "name": "Funko Pop Marvel Spider-Man 03",
+  "sku": null,
+  "products": [
+   "Funko Pop Marvel Spider-Man 1160"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect11-exact",
+  "name": "Funko Pop Harry Potter 01",
+  "sku": null,
+  "products": [
+   "Funko Pop Harry Potter 18",
+   "Funko Pop Harry Potter 01"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Harry Potter 01",
+  "never": [
+   "Funko Pop Harry Potter 18"
+  ]
+ },
+ {
+  "id": "collect11-alias",
+  "name": "Funko Pop Harry Potter #01",
+  "sku": null,
+  "products": [
+   "Funko Pop Harry Potter 01"
+  ],
+  "expect": "sure",
+  "right": "Funko Pop Harry Potter 01",
+  "never": []
+ },
+ {
+  "id": "collect11-choice",
+  "name": "Funko Pop Harry Potter",
+  "sku": null,
+  "products": [
+   "Funko Pop Harry Potter 18",
+   "Funko Pop Harry Potter 01"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect11-wrong",
+  "name": "Funko Pop Harry Potter 01",
+  "sku": null,
+  "products": [
+   "Funko Pop Harry Potter 18"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect12-exact",
+  "name": "LEGO Star Wars Millennium Falcon 75192",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars Millennium Falcon 75257",
+   "LEGO Star Wars Millennium Falcon 75192"
+  ],
+  "expect": "sure",
+  "right": "LEGO Star Wars Millennium Falcon 75192",
+  "never": [
+   "LEGO Star Wars Millennium Falcon 75257"
+  ]
+ },
+ {
+  "id": "collect12-alias",
+  "name": "LEGO UCS Millennium Falcon 75192",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars Millennium Falcon 75192"
+  ],
+  "expect": "sure",
+  "right": "LEGO Star Wars Millennium Falcon 75192",
+  "never": []
+ },
+ {
+  "id": "collect12-choice",
+  "name": "LEGO Star Wars Millennium Falcon",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars Millennium Falcon 75257",
+   "LEGO Star Wars Millennium Falcon 75192"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect12-wrong",
+  "name": "LEGO Star Wars Millennium Falcon 75192",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars Millennium Falcon 75257"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect13-exact",
+  "name": "LEGO Star Wars AT-AT 75313",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars AT-AT 75288",
+   "LEGO Star Wars AT-AT 75313"
+  ],
+  "expect": "sure",
+  "right": "LEGO Star Wars AT-AT 75313",
+  "never": [
+   "LEGO Star Wars AT-AT 75288"
+  ]
+ },
+ {
+  "id": "collect13-alias",
+  "name": "LEGO Star Wars ATAT 75313",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars AT-AT 75313"
+  ],
+  "expect": "sure",
+  "right": "LEGO Star Wars AT-AT 75313",
+  "never": []
+ },
+ {
+  "id": "collect13-choice",
+  "name": "LEGO Star Wars AT-AT",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars AT-AT 75288",
+   "LEGO Star Wars AT-AT 75313"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect13-wrong",
+  "name": "LEGO Star Wars AT-AT 75313",
+  "sku": null,
+  "products": [
+   "LEGO Star Wars AT-AT 75288"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect14-exact",
+  "name": "LEGO Icons Eiffel Tower 10307",
+  "sku": null,
+  "products": [
+   "LEGO Icons Eiffel Tower 10181",
+   "LEGO Icons Eiffel Tower 10307"
+  ],
+  "expect": "sure",
+  "right": "LEGO Icons Eiffel Tower 10307",
+  "never": [
+   "LEGO Icons Eiffel Tower 10181"
+  ]
+ },
+ {
+  "id": "collect14-alias",
+  "name": "LEGO Eiffel Tower #10307",
+  "sku": null,
+  "products": [
+   "LEGO Icons Eiffel Tower 10307"
+  ],
+  "expect": "sure",
+  "right": "LEGO Icons Eiffel Tower 10307",
+  "never": []
+ },
+ {
+  "id": "collect14-choice",
+  "name": "LEGO Icons Eiffel Tower",
+  "sku": null,
+  "products": [
+   "LEGO Icons Eiffel Tower 10181",
+   "LEGO Icons Eiffel Tower 10307"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect14-wrong",
+  "name": "LEGO Icons Eiffel Tower 10307",
+  "sku": null,
+  "products": [
+   "LEGO Icons Eiffel Tower 10181"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect15-exact",
+  "name": "LEGO Technic Bugatti Chiron 42083",
+  "sku": null,
+  "products": [
+   "LEGO Technic Lamborghini Sián FKP 37 42115",
+   "LEGO Technic Bugatti Chiron 42083"
+  ],
+  "expect": "sure",
+  "right": "LEGO Technic Bugatti Chiron 42083",
+  "never": [
+   "LEGO Technic Lamborghini Sián FKP 37 42115"
+  ]
+ },
+ {
+  "id": "collect15-alias",
+  "name": "LEGO Technic Bugatti Chiron Set 42083",
+  "sku": null,
+  "products": [
+   "LEGO Technic Bugatti Chiron 42083"
+  ],
+  "expect": "sure",
+  "right": "LEGO Technic Bugatti Chiron 42083",
+  "never": []
+ },
+ {
+  "id": "collect15-choice",
+  "name": "LEGO Technic",
+  "sku": null,
+  "products": [
+   "LEGO Technic Lamborghini Sián FKP 37 42115",
+   "LEGO Technic Bugatti Chiron 42083"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "collect15-wrong",
+  "name": "LEGO Technic Bugatti Chiron 42083",
+  "sku": null,
+  "products": [
+   "LEGO Technic Lamborghini Sián FKP 37 42115"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech1-exact",
+  "name": "Apple iPhone 15 Pro Black Titanium 128GB",
+  "sku": null,
+  "products": [
+   "Apple iPhone 15 Pro Black Titanium 256GB",
+   "Apple iPhone 15 Pro Black Titanium 128GB"
+  ],
+  "expect": "sure",
+  "right": "Apple iPhone 15 Pro Black Titanium 128GB",
+  "never": [
+   "Apple iPhone 15 Pro Black Titanium 256GB"
+  ]
+ },
+ {
+  "id": "tech1-alias",
+  "name": "Apple iPhone15 Pro Black Titanium 128 GB",
+  "sku": null,
+  "products": [
+   "Apple iPhone 15 Pro Black Titanium 128GB"
+  ],
+  "expect": "sure",
+  "right": "Apple iPhone 15 Pro Black Titanium 128GB",
+  "never": []
+ },
+ {
+  "id": "tech1-choice",
+  "name": "Apple iPhone 15 Pro Black Titanium",
+  "sku": null,
+  "products": [
+   "Apple iPhone 15 Pro Black Titanium 256GB",
+   "Apple iPhone 15 Pro Black Titanium 128GB"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech1-wrong",
+  "name": "Apple iPhone 15 Pro Black Titanium 128GB",
+  "sku": null,
+  "products": [
+   "Apple iPhone 15 Pro Black Titanium 256GB"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech2-exact",
+  "name": "Samsung Galaxy S23 Ultra Phantom Black 256GB",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy S23 Ultra Phantom Black 512GB",
+   "Samsung Galaxy S23 Ultra Phantom Black 256GB"
+  ],
+  "expect": "sure",
+  "right": "Samsung Galaxy S23 Ultra Phantom Black 256GB",
+  "never": [
+   "Samsung Galaxy S23 Ultra Phantom Black 512GB"
+  ]
+ },
+ {
+  "id": "tech2-alias",
+  "name": "Samsung GalaxyS23 Ultra Phantom Black 256 GB",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy S23 Ultra Phantom Black 256GB"
+  ],
+  "expect": "sure",
+  "right": "Samsung Galaxy S23 Ultra Phantom Black 256GB",
+  "never": []
+ },
+ {
+  "id": "tech2-choice",
+  "name": "Samsung Galaxy S23 Ultra Phantom Black",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy S23 Ultra Phantom Black 512GB",
+   "Samsung Galaxy S23 Ultra Phantom Black 256GB"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech2-wrong",
+  "name": "Samsung Galaxy S23 Ultra Phantom Black 256GB",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy S23 Ultra Phantom Black 512GB"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech3-exact",
+  "name": "Google Pixel 8 Pro Obsidian 128GB",
+  "sku": null,
+  "products": [
+   "Google Pixel 8 Pro Obsidian 256GB",
+   "Google Pixel 8 Pro Obsidian 128GB"
+  ],
+  "expect": "sure",
+  "right": "Google Pixel 8 Pro Obsidian 128GB",
+  "never": [
+   "Google Pixel 8 Pro Obsidian 256GB"
+  ]
+ },
+ {
+  "id": "tech3-alias",
+  "name": "Google Pixel8 Pro Obsidian 128 GB",
+  "sku": null,
+  "products": [
+   "Google Pixel 8 Pro Obsidian 128GB"
+  ],
+  "expect": "sure",
+  "right": "Google Pixel 8 Pro Obsidian 128GB",
+  "never": []
+ },
+ {
+  "id": "tech3-choice",
+  "name": "Google Pixel 8 Pro Obsidian",
+  "sku": null,
+  "products": [
+   "Google Pixel 8 Pro Obsidian 256GB",
+   "Google Pixel 8 Pro Obsidian 128GB"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech3-wrong",
+  "name": "Google Pixel 8 Pro Obsidian 128GB",
+  "sku": null,
+  "products": [
+   "Google Pixel 8 Pro Obsidian 256GB"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech4-exact",
+  "name": "Apple AirPods Pro 2nd Generation USB-C",
+  "sku": null,
+  "products": [
+   "Apple AirPods Pro 2nd Generation Lightning",
+   "Apple AirPods Pro 2nd Generation USB-C"
+  ],
+  "expect": "sure",
+  "right": "Apple AirPods Pro 2nd Generation USB-C",
+  "never": [
+   "Apple AirPods Pro 2nd Generation Lightning"
+  ]
+ },
+ {
+  "id": "tech4-alias",
+  "name": "Apple Air Pods Pro Gen 2 USB C",
+  "sku": null,
+  "products": [
+   "Apple AirPods Pro 2nd Generation USB-C"
+  ],
+  "expect": "sure",
+  "right": "Apple AirPods Pro 2nd Generation USB-C",
+  "never": []
+ },
+ {
+  "id": "tech4-choice",
+  "name": "Apple AirPods Pro 2nd Generation",
+  "sku": null,
+  "products": [
+   "Apple AirPods Pro 2nd Generation Lightning",
+   "Apple AirPods Pro 2nd Generation USB-C"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech4-wrong",
+  "name": "Apple AirPods Pro 2nd Generation USB-C",
+  "sku": null,
+  "products": [
+   "Apple AirPods Pro 2nd Generation Lightning"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech5-exact",
+  "name": "Sony WH-1000XM5 Black",
+  "sku": null,
+  "products": [
+   "Sony WH-1000XM5 Silver",
+   "Sony WH-1000XM5 Black"
+  ],
+  "expect": "sure",
+  "right": "Sony WH-1000XM5 Black",
+  "never": [
+   "Sony WH-1000XM5 Silver"
+  ]
+ },
+ {
+  "id": "tech5-alias",
+  "name": "Sony WH1000XM5 Blk",
+  "sku": null,
+  "products": [
+   "Sony WH-1000XM5 Black"
+  ],
+  "expect": "sure",
+  "right": "Sony WH-1000XM5 Black",
+  "never": []
+ },
+ {
+  "id": "tech5-choice",
+  "name": "Sony WH-1000XM5",
+  "sku": null,
+  "products": [
+   "Sony WH-1000XM5 Silver",
+   "Sony WH-1000XM5 Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech5-wrong",
+  "name": "Sony WH-1000XM5 Black",
+  "sku": null,
+  "products": [
+   "Sony WH-1000XM5 Silver"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech6-exact",
+  "name": "Sony WF-1000XM4 Black",
+  "sku": null,
+  "products": [
+   "Sony WF-1000XM4 Silver",
+   "Sony WF-1000XM4 Black"
+  ],
+  "expect": "sure",
+  "right": "Sony WF-1000XM4 Black",
+  "never": [
+   "Sony WF-1000XM4 Silver"
+  ]
+ },
+ {
+  "id": "tech6-alias",
+  "name": "Sony WF1000XM4 Black",
+  "sku": null,
+  "products": [
+   "Sony WF-1000XM4 Black"
+  ],
+  "expect": "sure",
+  "right": "Sony WF-1000XM4 Black",
+  "never": []
+ },
+ {
+  "id": "tech6-choice",
+  "name": "Sony WF-1000XM4",
+  "sku": null,
+  "products": [
+   "Sony WF-1000XM4 Silver",
+   "Sony WF-1000XM4 Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech6-wrong",
+  "name": "Sony WF-1000XM4 Black",
+  "sku": null,
+  "products": [
+   "Sony WF-1000XM4 Silver"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech7-exact",
+  "name": "Nintendo Switch OLED White",
+  "sku": null,
+  "products": [
+   "Nintendo Switch OLED Neon Red Blue",
+   "Nintendo Switch OLED White"
+  ],
+  "expect": "sure",
+  "right": "Nintendo Switch OLED White",
+  "never": [
+   "Nintendo Switch OLED Neon Red Blue"
+  ]
+ },
+ {
+  "id": "tech7-alias",
+  "name": "Nintendo Switch OLED Wht",
+  "sku": null,
+  "products": [
+   "Nintendo Switch OLED White"
+  ],
+  "expect": "sure",
+  "right": "Nintendo Switch OLED White",
+  "never": []
+ },
+ {
+  "id": "tech7-choice",
+  "name": "Nintendo Switch OLED",
+  "sku": null,
+  "products": [
+   "Nintendo Switch OLED Neon Red Blue",
+   "Nintendo Switch OLED White"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech7-wrong",
+  "name": "Nintendo Switch OLED White",
+  "sku": null,
+  "products": [
+   "Nintendo Switch OLED Neon Red Blue"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech8-exact",
+  "name": "PlayStation 5 Slim Disc Edition 1TB",
+  "sku": null,
+  "products": [
+   "PlayStation 5 Slim Digital Edition 1TB",
+   "PlayStation 5 Slim Disc Edition 1TB"
+  ],
+  "expect": "sure",
+  "right": "PlayStation 5 Slim Disc Edition 1TB",
+  "never": [
+   "PlayStation 5 Slim Digital Edition 1TB"
+  ]
+ },
+ {
+  "id": "tech8-alias",
+  "name": "PS5 Slim Disc Edition 1 TB",
+  "sku": null,
+  "products": [
+   "PlayStation 5 Slim Disc Edition 1TB"
+  ],
+  "expect": "sure",
+  "right": "PlayStation 5 Slim Disc Edition 1TB",
+  "never": []
+ },
+ {
+  "id": "tech8-choice",
+  "name": "PlayStation 5 Slim Edition 1TB",
+  "sku": null,
+  "products": [
+   "PlayStation 5 Slim Digital Edition 1TB",
+   "PlayStation 5 Slim Disc Edition 1TB"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech8-wrong",
+  "name": "PlayStation 5 Slim Disc Edition 1TB",
+  "sku": null,
+  "products": [
+   "PlayStation 5 Slim Digital Edition 1TB"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech9-exact",
+  "name": "Microsoft Xbox Series X 1TB Carbon Black",
+  "sku": null,
+  "products": [
+   "Microsoft Xbox Series X 2TB Galaxy Black",
+   "Microsoft Xbox Series X 1TB Carbon Black"
+  ],
+  "expect": "sure",
+  "right": "Microsoft Xbox Series X 1TB Carbon Black",
+  "never": [
+   "Microsoft Xbox Series X 2TB Galaxy Black"
+  ]
+ },
+ {
+  "id": "tech9-alias",
+  "name": "Microsoft X Box Series X 1 TB Carbon Black",
+  "sku": null,
+  "products": [
+   "Microsoft Xbox Series X 1TB Carbon Black"
+  ],
+  "expect": "sure",
+  "right": "Microsoft Xbox Series X 1TB Carbon Black",
+  "never": []
+ },
+ {
+  "id": "tech9-choice",
+  "name": "Microsoft Xbox Series X",
+  "sku": null,
+  "products": [
+   "Microsoft Xbox Series X 2TB Galaxy Black",
+   "Microsoft Xbox Series X 1TB Carbon Black"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech9-wrong",
+  "name": "Microsoft Xbox Series X 1TB Carbon Black",
+  "sku": null,
+  "products": [
+   "Microsoft Xbox Series X 2TB Galaxy Black"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech10-exact",
+  "name": "Apple MacBook Air M2 13-inch 256GB Midnight",
+  "sku": null,
+  "products": [
+   "Apple MacBook Air M2 13-inch 256GB Starlight",
+   "Apple MacBook Air M2 13-inch 256GB Midnight"
+  ],
+  "expect": "sure",
+  "right": "Apple MacBook Air M2 13-inch 256GB Midnight",
+  "never": [
+   "Apple MacBook Air M2 13-inch 256GB Starlight"
+  ]
+ },
+ {
+  "id": "tech10-alias",
+  "name": "Apple Mac Book Air M2 13 inch 256 GB Midnight",
+  "sku": null,
+  "products": [
+   "Apple MacBook Air M2 13-inch 256GB Midnight"
+  ],
+  "expect": "sure",
+  "right": "Apple MacBook Air M2 13-inch 256GB Midnight",
+  "never": []
+ },
+ {
+  "id": "tech10-choice",
+  "name": "Apple MacBook Air M2 13-inch 256GB",
+  "sku": null,
+  "products": [
+   "Apple MacBook Air M2 13-inch 256GB Starlight",
+   "Apple MacBook Air M2 13-inch 256GB Midnight"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech10-wrong",
+  "name": "Apple MacBook Air M2 13-inch 256GB Midnight",
+  "sku": null,
+  "products": [
+   "Apple MacBook Air M2 13-inch 256GB Starlight"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech11-exact",
+  "name": "Apple Watch Series 9 GPS Midnight 41mm",
+  "sku": null,
+  "products": [
+   "Apple Watch Series 9 GPS Midnight 45mm",
+   "Apple Watch Series 9 GPS Midnight 41mm"
+  ],
+  "expect": "sure",
+  "right": "Apple Watch Series 9 GPS Midnight 41mm",
+  "never": [
+   "Apple Watch Series 9 GPS Midnight 45mm"
+  ]
+ },
+ {
+  "id": "tech11-alias",
+  "name": "Apple Watch Series 9 GPS Midnight 41 mm",
+  "sku": null,
+  "products": [
+   "Apple Watch Series 9 GPS Midnight 41mm"
+  ],
+  "expect": "sure",
+  "right": "Apple Watch Series 9 GPS Midnight 41mm",
+  "never": []
+ },
+ {
+  "id": "tech11-choice",
+  "name": "Apple Watch Series 9 GPS Midnight",
+  "sku": null,
+  "products": [
+   "Apple Watch Series 9 GPS Midnight 45mm",
+   "Apple Watch Series 9 GPS Midnight 41mm"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech11-wrong",
+  "name": "Apple Watch Series 9 GPS Midnight 41mm",
+  "sku": null,
+  "products": [
+   "Apple Watch Series 9 GPS Midnight 45mm"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech12-exact",
+  "name": "Canon EOS R6 Mark II Body Only",
+  "sku": null,
+  "products": [
+   "Canon EOS R6 Body Only",
+   "Canon EOS R6 Mark II Body Only"
+  ],
+  "expect": "sure",
+  "right": "Canon EOS R6 Mark II Body Only",
+  "never": [
+   "Canon EOS R6 Body Only"
+  ]
+ },
+ {
+  "id": "tech12-alias",
+  "name": "Canon EOS R6 Mk II Body Only",
+  "sku": null,
+  "products": [
+   "Canon EOS R6 Mark II Body Only"
+  ],
+  "expect": "sure",
+  "right": "Canon EOS R6 Mark II Body Only",
+  "never": []
+ },
+ {
+  "id": "tech12-choice",
+  "name": "Canon EOS R6 Body Only",
+  "sku": null,
+  "products": [
+   "Canon EOS R6 Body Only",
+   "Canon EOS R6 Mark II Body Only"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech12-wrong",
+  "name": "Canon EOS R6 Mark II Body Only",
+  "sku": null,
+  "products": [
+   "Canon EOS R6 Body Only"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech13-exact",
+  "name": "DJI Mini 3 Pro with DJI RC",
+  "sku": null,
+  "products": [
+   "DJI Mini 3 Pro with RC-N1",
+   "DJI Mini 3 Pro with DJI RC"
+  ],
+  "expect": "sure",
+  "right": "DJI Mini 3 Pro with DJI RC",
+  "never": [
+   "DJI Mini 3 Pro with RC-N1"
+  ]
+ },
+ {
+  "id": "tech13-alias",
+  "name": "DJI Mini 3 Pro w/ DJI RC",
+  "sku": null,
+  "products": [
+   "DJI Mini 3 Pro with DJI RC"
+  ],
+  "expect": "sure",
+  "right": "DJI Mini 3 Pro with DJI RC",
+  "never": []
+ },
+ {
+  "id": "tech13-choice",
+  "name": "DJI Mini 3 Pro",
+  "sku": null,
+  "products": [
+   "DJI Mini 3 Pro with RC-N1",
+   "DJI Mini 3 Pro with DJI RC"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech13-wrong",
+  "name": "DJI Mini 3 Pro with DJI RC",
+  "sku": null,
+  "products": [
+   "DJI Mini 3 Pro with RC-N1"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech14-exact",
+  "name": "Samsung Galaxy Tab S9 FE 128GB Gray",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy Tab S9 FE 256GB Gray",
+   "Samsung Galaxy Tab S9 FE 128GB Gray"
+  ],
+  "expect": "sure",
+  "right": "Samsung Galaxy Tab S9 FE 128GB Gray",
+  "never": [
+   "Samsung Galaxy Tab S9 FE 256GB Gray"
+  ]
+ },
+ {
+  "id": "tech14-alias",
+  "name": "Samsung Galaxy Tab S9 FE 128 GB Grey",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy Tab S9 FE 128GB Gray"
+  ],
+  "expect": "sure",
+  "right": "Samsung Galaxy Tab S9 FE 128GB Gray",
+  "never": []
+ },
+ {
+  "id": "tech14-choice",
+  "name": "Samsung Galaxy Tab S9 FE Gray",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy Tab S9 FE 256GB Gray",
+   "Samsung Galaxy Tab S9 FE 128GB Gray"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech14-wrong",
+  "name": "Samsung Galaxy Tab S9 FE 128GB Gray",
+  "sku": null,
+  "products": [
+   "Samsung Galaxy Tab S9 FE 256GB Gray"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech15-exact",
+  "name": "Valve Steam Deck OLED 512GB",
+  "sku": null,
+  "products": [
+   "Valve Steam Deck OLED 1TB",
+   "Valve Steam Deck OLED 512GB"
+  ],
+  "expect": "sure",
+  "right": "Valve Steam Deck OLED 512GB",
+  "never": [
+   "Valve Steam Deck OLED 1TB"
+  ]
+ },
+ {
+  "id": "tech15-alias",
+  "name": "Valve Steam Deck OLED 512 GB",
+  "sku": null,
+  "products": [
+   "Valve Steam Deck OLED 512GB"
+  ],
+  "expect": "sure",
+  "right": "Valve Steam Deck OLED 512GB",
+  "never": []
+ },
+ {
+  "id": "tech15-choice",
+  "name": "Valve Steam Deck OLED",
+  "sku": null,
+  "products": [
+   "Valve Steam Deck OLED 1TB",
+   "Valve Steam Deck OLED 512GB"
+  ],
+  "expect": "ask",
+  "right": null,
+  "never": []
+ },
+ {
+  "id": "tech15-wrong",
+  "name": "Valve Steam Deck OLED 512GB",
+  "sku": null,
+  "products": [
+   "Valve Steam Deck OLED 1TB"
+  ],
+  "expect": [
+   "none",
+   "ask"
+  ],
+  "right": null,
+  "never": []
+ }
+]

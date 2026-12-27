@@ -7,6 +7,7 @@ import pytest
 from openpyxl import Workbook
 
 from app.routers import inventory as inventory_router
+from app.services.spreadsheet_import import parse_inventory_rows, rows_from_bytes
 
 PREVIEW = "/api/v1/inventory/imports/preview"
 UPLOADS = "/api/v1/inventory/imports/uploads"
@@ -49,6 +50,29 @@ def test_xlsx_previews_instead_of_rejecting(client, auth_headers):
     assert row["action"] == "create"
     assert row["mapped_data"]["sku"] == "DL-1"
     assert row["mapped_data"]["quantity"] == 2
+
+
+def test_xlsx_zero_stock_keeps_duplicate_grid_rows_in_order():
+    def grid(first_count):
+        content = _xlsx([["Name", "S", "M"], ["Birch Tee", first_count, 0], ["Birch Tee", 2, 1]])
+        return parse_inventory_rows(rows_from_bytes(content, "xlsx"))
+
+    before = grid(1)
+    after = grid(0)
+    assert [(row.payload["name"], row.payload["quantity"]) for row in after] == [
+        ("Birch Tee", 0), ("Birch Tee", 3),
+    ]
+    assert after[0].external_id != after[1].external_id
+    assert [row.external_id for row in after] == [row.external_id for row in before]
+
+
+def test_csv_oversized_count_is_a_preview_error(client, auth_headers):
+    content = b"Product Name,Qty\nBirch Tee," + b"9" * 310 + b"\n"
+    resp = client.post(PREVIEW, files={"file": ("stock.csv", content, "text/csv")}, headers=auth_headers)
+    assert resp.status_code == 201, resp.text
+    row, = resp.json()["rows"]
+    assert row["action"] == "error"
+    assert "count" in row["error_message"].lower()
 
 
 def test_cp1252_csv_previews(client, auth_headers):
@@ -247,6 +271,17 @@ def test_progress_is_reported_while_pending(client, db, auth_headers, monkeypatc
     _background_preview(client, auth_headers, _photo_xlsx(3), "p.xlsx")
     assert seen[0].status == "pending" and seen[0].progress == {"done": 3, "total": 3}
     assert seen[0].field_mapping is None
+
+
+def test_background_job_never_touches_the_request_session(client, db, auth_headers, monkeypatch, inline_jobs):
+    """The worker used to read the request's own objects from another thread, which could crash the import."""
+    def after_the_request(work):
+        db.expunge_all()  # the request's objects are gone by the time the thread runs
+        work(db)
+
+    monkeypatch.setattr(inventory_router, "_run_import_job", after_the_request)
+    _, job = _background_preview(client, auth_headers, _photo_xlsx(1), "p.xlsx")
+    assert job["status"] == "previewed"
 
 
 def test_real_worker_thread_uses_its_own_session(monkeypatch):

@@ -1,4 +1,5 @@
 """Direct coverage for Stripe service validation and subscription events."""
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from decimal import Decimal
 
@@ -269,6 +270,8 @@ class TestStripeEventBookkeeping:
             def filter(self, *args):
                 return self
 
+            with_for_update = filter
+
             def first(self):
                 return None
 
@@ -279,5 +282,86 @@ class TestStripeEventBookkeeping:
             commit=lambda: (_ for _ in ()).throw(IntegrityError("insert", {}, Exception("duplicate"))),
             rollback=lambda: state.__setitem__("rolled_back", True),
         )
-        assert stripe_service.claim_event(fake_db, "evt_race", "type") is None
+        with pytest.raises(HTTPException) as busy:  # Stripe tries again; "done" would be a lie
+            stripe_service.claim_event(fake_db, "evt_race", "type")
+        assert busy.value.status_code == 409
         assert state["rolled_back"] is True
+
+    def test_a_claim_left_by_a_crash_is_taken_over_later(self, db):
+        db.add(WebhookEvent(event_id="evt_crash", event_type="t", processed=False))
+        db.commit()
+        with pytest.raises(HTTPException) as busy:
+            stripe_service.claim_event(db, "evt_crash", "t")
+        assert busy.value.status_code == 409
+        old = datetime.now(timezone.utc) - timedelta(minutes=6)
+        db.add(WebhookEvent(event_id="evt_old", event_type="t", processed=False, created_at=old, updated_at=old))
+        db.commit()
+        assert stripe_service.claim_event(db, "evt_old", "t") is not None
+        stripe_service.record_event(db, "evt_old", "t")
+        assert stripe_service.claim_event(db, "evt_old", "t") is None
+
+
+class TestOneCardPaymentPerInvoice:
+    @pytest.fixture()
+    def intents(self, monkeypatch):
+        made = {}
+
+        class StripeError(Exception):
+            pass
+
+        class PaymentIntent:
+            @staticmethod
+            def create(**kw):
+                pi = SimpleNamespace(id=f"pi_{len(made)}", client_secret="s", amount=kw["amount"], status="requires_payment_method", key=kw["idempotency_key"])
+                made[pi.id] = pi
+                return pi
+
+            @staticmethod
+            def retrieve(pi_id):
+                return made[pi_id]
+
+            @staticmethod
+            def cancel(pi_id):
+                if made[pi_id].status == "succeeded":
+                    raise StripeError("too late")
+                made[pi_id].status = "canceled"
+        monkeypatch.setattr(stripe_service, "STRIPE_AVAILABLE", True)
+        monkeypatch.setattr(stripe_service, "stripe", SimpleNamespace(PaymentIntent=PaymentIntent, StripeError=StripeError), raising=False)
+        return made
+
+    def _event(self, db, invoice, pi):
+        stripe_service.handle_payment_intent_succeeded(db, {"object": {
+            "id": pi, "amount_received": 1234, "currency": "usd", "metadata": {"invoice_id": str(invoice.id)}}})
+        db.refresh(invoice)
+
+    def test_two_taps_share_it_and_cash_or_void_closes_it(self, db, test_user, intents):
+        from app.services.invoice import record_invoice_payment, transition_invoice
+        test_user.subscription_tier = "pro"
+        invoice = _invoice(db, test_user, status="sent")
+        first = stripe_service.create_payment_intent(db, invoice, test_user)
+        assert stripe_service.create_payment_intent(db, invoice, test_user) == first and len(intents) == 1
+        record_invoice_payment(invoice, Decimal("3.00"), "cash", db)
+        assert intents["pi_0"].status == "canceled" and invoice.stripe_payment_intent_id is None
+        self._event(db, invoice, "pi_0")  # an event already on its way changes nothing
+        assert (invoice.status, invoice.amount_paid) == ("partially_paid", Decimal("3.00"))
+
+        void = _invoice(db, test_user, status="sent")
+        stripe_service.create_payment_intent(db, void, test_user)
+        transition_invoice(void, "cancelled", db)
+        self._event(db, void, "pi_1")
+        assert void.status == "cancelled" and intents["pi_1"].status == "canceled"
+
+        paid = _invoice(db, test_user, status="sent")
+        stripe_service.create_payment_intent(db, paid, test_user)
+        intents["pi_2"].status = "succeeded"  # the card went through a second ago
+        with pytest.raises(HTTPException) as wait:
+            record_invoice_payment(paid, Decimal("12.34"), "cash", db)
+        assert wait.value.status_code == 409
+        db.rollback()
+
+    def test_cancelled_before_created_stays_cancelled(self, db, test_user):
+        data = {"object": {"id": "sub_late", "customer": "cus", "metadata": {"user_id": str(test_user.id)}}}
+        stripe_service.handle_subscription_event(db, "customer.subscription.deleted", data)
+        stripe_service.handle_subscription_event(db, "customer.subscription.created", data)
+        db.refresh(test_user)
+        assert test_user.subscription_tier == "free"

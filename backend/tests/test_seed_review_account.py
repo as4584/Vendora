@@ -1,4 +1,5 @@
 """App Review demo account seeder: dry-run safety, data shape, idempotency."""
+from pathlib import Path
 import pytest
 
 from app.models.customer import Customer
@@ -27,7 +28,7 @@ def test_requires_email_and_password_from_env():
 
 
 def test_no_secrets_hardcoded():
-    source = open(seeder.__file__, encoding="utf-8").read()
+    source = Path(seeder.__file__).read_text(encoding="utf-8")
     assert "REVIEW_ACCOUNT_PASSWORD" in source
     assert "password=" not in source.replace("password=hash_password(password)", "")
 

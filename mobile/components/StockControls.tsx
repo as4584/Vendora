@@ -1,13 +1,14 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Button, IconButton, triggerHaptic } from "./Button";
+import { Icon } from "./ui";
 import { ScannerOverlay } from "./ScannerOverlay";
 import { SCANNER_BARCODE_TYPES } from "../utils/barcodeRules";
 import { REPEAT_COOLDOWN_MS } from "../services/batchScan";
 import { playSound } from "../services/sounds";
-import { tempId } from "../services/offline/store";
+import { openCameraSettings } from "../utils/device";
 import { COLORS, RADII, SPACING, TYPE } from "../theme/tokens";
 
 export const stock = StyleSheet.create({
@@ -23,16 +24,14 @@ export const stock = StyleSheet.create({
   input: { minHeight: 44, paddingHorizontal: SPACING.sm, borderRadius: RADII.md,
     borderWidth: 1, borderColor: COLORS.border, color: COLORS.text, backgroundColor: COLORS.card, fontSize: 16 },
 });
+const reader = StyleSheet.create({
+  big: { height: 380, borderRadius: RADII.lg, overflow: "hidden" },
+  off: {
+    alignItems: "center", justifyContent: "center", gap: SPACING.md, padding: SPACING.lg,
+    backgroundColor: COLORS.cardAlt, borderWidth: 1, borderColor: COLORS.border,
+  },
+});
 export const pendingNote = "Saved on this phone, will sync";
-
-export function useAttempt() {
-  const last = useRef({ body: "", id: "" });
-  return (body: object) => {
-    const key = JSON.stringify(body);
-    if (last.current.body !== key) last.current = { body: key, id: tempId("stock") };
-    return last.current.id;
-  };
-}
 
 export function Quantity({ name, value, onChange, min = 0, max = Number.MAX_SAFE_INTEGER }: {
   name: string; value: number; onChange: (n: number) => void; min?: number; max?: number;
@@ -57,7 +56,10 @@ export function Quantity({ name, value, onChange, min = 0, max = Number.MAX_SAFE
   );
 }
 
-export function CodeReader({ hint, onCode }: { hint: string; onCode: (code: string) => Promise<boolean> }) {
+/** `auto`: asks for the camera right away. `big`: the camera is the screen's main thing. */
+export function CodeReader({ hint, onCode, auto, big }: {
+  hint: string; onCode: (code: string) => Promise<boolean>; auto?: boolean; big?: boolean;
+}) {
   const [permission, request] = useCameraPermissions();
   const [active, setActive] = useState(false);
   const [code, setCode] = useState("");
@@ -67,6 +69,8 @@ export function CodeReader({ hint, onCode }: { hint: string; onCode: (code: stri
     setActive(true);
     return () => setActive(false);
   }, []));
+  const ask = !!auto && active && !!permission && !permission.granted && permission.canAskAgain;
+  useEffect(() => { if (ask) void request(); }, [ask, request]);
   async function read(data: string, camera = false) {
     const value = data.trim();
     if (!value || busy.current) return;
@@ -87,15 +91,21 @@ export function CodeReader({ hint, onCode }: { hint: string; onCode: (code: stri
   }
   return (
     <>
-      <Text style={stock.title}>{hint}</Text>
+      {!big && <Text style={stock.title}>{hint}</Text>}
       {active && permission?.granted ? (
-        <View style={{ height: 320 }}>
+        <View style={big ? reader.big : { height: 320 }}>
           <CameraView style={StyleSheet.absoluteFill} barcodeScannerSettings={{ barcodeTypes: [...SCANNER_BARCODE_TYPES] }}
             onBarcodeScanned={({ data }) => void read(data, true)} />
           <ScannerOverlay hint={hint} />
         </View>
-      ) : <Button label="Enable camera" variant="secondary" onPress={() => void request()} />}
-      <TextInput style={stock.input} accessibilityLabel="Barcode" placeholder="Type a code and press Enter"
+      ) : big ? (
+        <View style={[reader.big, reader.off]}>
+          <Icon name="scan" size={64} color={COLORS.primaryBright} />
+          <Text style={[stock.title, { textAlign: "center" }]}>{hint}</Text>
+          <Button label="Turn on the camera" leadingIcon="camera" onPress={() => void (permission?.canAskAgain === false ? openCameraSettings() : request())} />
+        </View>
+      ) : <Button label="Turn on the camera" variant="secondary" onPress={() => void request()} />}
+      <TextInput style={stock.input} accessibilityLabel="Barcode" placeholder="Or type the code here"
         placeholderTextColor={COLORS.textSoft} value={code} autoCorrect={false} autoCapitalize="none"
         onChangeText={setCode} submitBehavior="submit" onSubmitEditing={e => void read(e.nativeEvent.text ?? code)} />
     </>

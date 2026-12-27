@@ -3,6 +3,8 @@ import type { RuleShape, LookupField } from "../utils/barcodeRules";
 
 export interface StockLevel { location_id: string; quantity: number }
 
+export interface ScanUnit { code: string; size_key: string; status: string }
+
 /** An inventory item as the scanner needs it: small, no photos. */
 export interface ScanItem {
   id: string;
@@ -21,6 +23,12 @@ export interface ScanItem {
   expected_sell_price: string | null;
   /** Extra store barcodes linked to this item. */
   codes: string[];
+  /** Of those codes, the ones printed on our own labels. Missing from an index saved by an older app. */
+  identifiers?: string[];
+  /** Each size with its stock and its own codes. */
+  sizes?: { size: string; quantity: number; codes: string[] }[];
+  /** Numbered units that can be sold by their own sticker. */
+  units?: ScanUnit[];
   levels: StockLevel[];
 }
 
@@ -47,6 +55,10 @@ export interface ScanLookup {
   matched_by: string | null;
   item: ScanItem | null;
   location: StockLocation | null;
+  /** Which size of the item was scanned, when the code says. */
+  size?: string | null;
+  /** The one physical unit whose own sticker was scanned. */
+  unit?: ScanUnit | null;
 }
 
 export interface MovementPayload {

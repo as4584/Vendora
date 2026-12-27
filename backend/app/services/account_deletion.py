@@ -30,6 +30,7 @@ from app.models.google_sheets import GoogleToken
 from app.models.integration import EbayToken, LightspeedToken
 from app.models.square import SquareCredential
 from app.models.stockx import StockxToken
+from app.models.provider import ProviderWebhookEvent
 from app.models.user import User
 from app.security.token_encryption import decrypt_token
 
@@ -58,8 +59,10 @@ def _revoke_google(db: Session, user: User) -> bool:
     if not raw:
         return False
     try:
-        http_request("POST", GOOGLE_REVOKE_URL, data={"token": raw})
-        return True
+        answer = http_request("POST", GOOGLE_REVOKE_URL, data={"token": raw})
+        if answer.status_code >= 300:  # 400 means the access was already gone
+            logger.warning("Google token revoke answered %s during account deletion", answer.status_code)
+        return answer.status_code < 300 or answer.status_code == 400
     except httpx.HTTPError:
         logger.warning("Google token revoke failed during account deletion; deleting locally")
         return False
@@ -92,6 +95,8 @@ def revoke_third_party_access(db: Session, user: User) -> dict[str, bool]:
         result["revenuecat_deleted"] = _delete_revenuecat_customer(user)
     except Exception:  # noqa: BLE001
         logger.exception("Unexpected error deleting RevenueCat customer")
+    # Raw notices from connected apps name the seller but don't belong to them by key.
+    db.query(ProviderWebhookEvent).filter(ProviderWebhookEvent.user_id == user.id).delete(synchronize_session=False)
     for model in TOKEN_MODELS:
         db.query(model).filter(model.user_id == user.id).delete(synchronize_session=False)
     db.flush()

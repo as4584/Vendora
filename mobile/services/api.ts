@@ -29,6 +29,7 @@ import {
   isTempId,
   cacheDashboard,
   readCachedDashboard,
+  forgetCheckout, queuePhotos, rememberCheckout,
 } from "./offline";
 import type { SortKey } from "../utils/inventorySort";
 import { isConMode } from "./conMode";
@@ -401,7 +402,7 @@ export async function request<T>(
 
 // Writes whose full effect only the server knows (new IDs, refunds, imports). Sales and
 // edits are applied to the phone's scan index directly, so they never cost a download.
-const STOCK_CHANGED_ELSEWHERE = /^DELETE \/inventory|^POST \/(inventory|trades)$|\/refund|\/bulk-|import|\/status$|\/barcodes?|barcode-rules|\/sync/;
+const STOCK_CHANGED_ELSEWHERE = /^DELETE \/inventory|^POST \/(inventory|trades)$|\/refund|\/bulk-|import|\/status$|\/barcodes?|barcode-rules|\/sync|\/restocks?(\/|$)|\/identifier$|\/units|\/restore$/;
 const stockListeners = new Set<() => void>();
 export function onStockChangedElsewhere(listener: () => void): () => void {
   stockListeners.add(listener);
@@ -602,7 +603,30 @@ export interface SizeVariant {
   quantity: number;
 }
 
+export interface EstimateOption {
+  id: string;
+  title: string;
+  image_url: string | null;
+  price: string | null;
+}
+
 export interface InventoryItem {
+  /** Each single one has its own number. */
+  track_units?: boolean;
+  estimate_options?: EstimateOption[] | null;
+  estimate_hint?: string | null;
+  estimate?: {
+    source_name?: string | null;
+    sources?: { name: string; price: string; url: string | null; date: string | null }[] | null;
+    matched_title?: string | null;
+    matched_image?: string | null;
+    low: string;
+    high: string;
+    value: string;
+    listing_count: number;
+    kind: "active_asks" | "sold" | "store" | "market" | "retail";
+    checked_at: string;
+  } | null;
   id: string;
   user_id: string;
   name: string;
@@ -652,6 +676,8 @@ export interface PaginatedItems {
 }
 
 export interface CreateItemPayload {
+  /** The same id again returns the item already made. */
+  client_request_id?: string;
   name: string;
   category?: string;
   sku?: string;
@@ -683,6 +709,8 @@ export interface ListItemsParams {
   sort?: SortKey;
   /** Only items with no buy price. */
   missingCost?: boolean;
+  missingPrice?: boolean;
+  needsMatch?: boolean;
 }
 
 export async function listItems(
@@ -713,6 +741,8 @@ export async function listItems(
   if (params.availableOnly) qs.set("available_only", "true");
   if (params.upc) qs.set("upc", params.upc);
   if (params.missingCost) qs.set("missing_cost", "true");
+  if (params.needsMatch) qs.set("needs_match", "true");
+  if (params.missingPrice) qs.set("missing_price", "true");
   if (params.sort && params.sort !== "newest") qs.set("sort", params.sort);
 
   if (!isOnline()) return offlineListItems(normalized, session);
@@ -725,6 +755,18 @@ export async function listItems(
     if (isNetworkError(e)) return offlineListItems(normalized, session);
     throw e;
   }
+}
+
+export async function answerEstimate(id: string, optionId: string | null): Promise<InventoryItem> {
+  const session = captureSession();
+  if (!isOnline()) throw new Error("Offline");
+  const item = await request<InventoryItem>(`/inventory/${id}/estimate/answer`, {
+    method: "POST",
+    body: JSON.stringify({ option_id: optionId }),
+  }, true, session);
+  await bestEffortCache(session, () => cacheItemFromServer(item, session));
+  assertSession(session);
+  return item;
 }
 
 export async function getItem(id: string): Promise<InventoryItem> {
@@ -783,6 +825,7 @@ export async function createItem(
   payload: CreateItemPayload
 ): Promise<InventoryItem> {
   const session = captureSession();
+  payload = { ...payload, client_request_id: payload.client_request_id ?? requestKey("item") };
   if (!isOnline()) return queueCreateItem(payload, session);
   try {
     const item = await request<InventoryItem>("/inventory", {
@@ -802,6 +845,8 @@ export async function createItem(
 export type UpdateItemPayload = Partial<CreateItemPayload> & {
   /** Stock the user saw when editing began; the server applies only their change. */
   expected_quantity?: number;
+  /** The same for sizes. */
+  expected_variants?: SizeVariant[];
 };
 
 export async function updateItem(
@@ -809,6 +854,9 @@ export async function updateItem(
   payload: UpdateItemPayload
 ): Promise<InventoryItem> {
   const session = captureSession();
+  if (payload.quantity != null || payload.custom_attributes?.variants) {
+    payload = { ...payload, client_request_id: payload.client_request_id ?? requestKey("edit") };
+  }
   if (!isOnline()) return queueUpdateItem(id, payload, session);
   try {
     const item = await request<InventoryItem>(`/inventory/${id}`, {
@@ -883,21 +931,26 @@ export async function updateItemStatus(
 }
 
 /**
- * Upload front and/or back photos for an inventory item.
- * Each photo should be a base64 data URL (e.g. "data:image/jpeg;base64,...").
+ * Upload front and/or back photos for an inventory item (base64 data URLs).
+ * Without signal, or when the upload is cut off, they wait on this phone and go up later.
  */
 export async function uploadItemPhotos(
   id: string,
   photoFront?: string | null,
   photoBack?: string | null
-): Promise<InventoryItem> {
-  return request<InventoryItem>(`/inventory/${id}/photos`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      photo_front: photoFront ?? null,
-      photo_back: photoBack ?? null,
-    }),
-  });
+): Promise<InventoryItem | null> {
+  const session = captureSession();
+  const later = async () => { await queuePhotos(id, photoFront, photoBack, session); return null; };
+  if (isTempId(id) || !isOnline()) return later();
+  try {
+    return await request<InventoryItem>(`/inventory/${id}/photos`, {
+      method: "PATCH",
+      body: JSON.stringify({ photo_front: photoFront ?? null, photo_back: photoBack ?? null }),
+    }, true, session);
+  } catch (e) {
+    if (isNetworkError(e) || (e as { status?: number }).status! >= 500) return later();
+    throw e;
+  }
 }
 
 export interface ImportPreviewRow {
@@ -1001,6 +1054,26 @@ export async function previewInventoryImportChunked(
   return waitForImportPreview(finished.job_id, onPhotos, pollMs);
 }
 
+export async function previewInventoryImportFromLink(
+  url: string,
+  onPhotos?: (done: number, total: number) => void,
+  pollMs = 1000
+): Promise<InventoryImportPreview> {
+  let job: { job_id: string; status: "pending" };
+  try {
+    job = await request("/inventory/imports/link", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
+      throw new ApiError("Spreadsheet link previews are unavailable. Please update and try again.", error.status);
+    }
+    throw error;
+  }
+  return waitForImportPreview(job.job_id, onPhotos, pollMs);
+}
+
 export interface ImportJobStatus {
   id: string;
   status: "pending" | "previewed" | "committed" | "failed";
@@ -1008,49 +1081,39 @@ export interface ImportJobStatus {
   error?: string | null;
 }
 
-/** Excel files are read on the server in the background (photos take a while); poll until the preview is ready. */
+/** Poll the background job and retry interrupted reads without starting a new import. */
 export async function waitForImportPreview(
   jobId: string,
   onPhotos?: (done: number, total: number) => void,
   pollMs = 1000
 ): Promise<InventoryImportPreview> {
+  const session = captureSession();
+  const pause = () => new Promise((resolve) => setTimeout(resolve, pollMs));
+  async function read<T>(path: string): Promise<T> {
+    for (let retries = 0; ; retries += 1) {
+      try {
+        return await request<T>(path, {}, true, session);
+      } catch (error) {
+        // The import keeps running on the server, so ride out a dropped connection or a restarting server.
+        const passing = isNetworkError(error) || (error instanceof ApiError && error.status >= 502);
+        if (!passing || retries >= 8) throw error;
+        await new Promise((resolve) => setTimeout(resolve, pollMs * Math.min(retries + 1, 5)));
+      }
+    }
+  }
+
   for (;;) {
-    const job = await request<ImportJobStatus>(`/inventory/imports/${jobId}`);
+    const job = await read<ImportJobStatus>(`/inventory/imports/${jobId}`);
     if (job.status === "failed") throw new ApiError(job.error || "Couldn't read this spreadsheet.", 400);
     if (job.status !== "pending") break;
     if (job.progress) onPhotos?.(job.progress.done, job.progress.total);
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
+    await pause();
   }
-  return request<InventoryImportPreview>(`/inventory/imports/${jobId}/preview`);
+  return read<InventoryImportPreview>(`/inventory/imports/${jobId}/preview`);
 }
 
-export async function importInventoryFromLink(
-  url: string,
-  dryRun = false
-): Promise<InventoryImportResult> {
-  const session = captureSession();
-  const payload = {
-    method: "POST",
-    body: JSON.stringify({
-      url,
-      dry_run: dryRun,
-      source_name: "mobile-link",
-    }),
-  };
-
-  try {
-    return await request<InventoryImportResult>("/inventory/import", payload, true, session);
-  } catch (error) {
-    if (
-      !dryRun &&
-      error instanceof ApiError &&
-      [502, 503, 504].includes(error.status)
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 1800));
-      return request<InventoryImportResult>("/inventory/import", payload, true, session);
-    }
-    throw error;
-  }
+export function getInventoryImportPreview(jobId: string): Promise<InventoryImportPreview> {
+  return request<InventoryImportPreview>(`/inventory/imports/${jobId}/preview`);
 }
 
 export async function importInventoryFile(
@@ -1103,7 +1166,7 @@ export async function importSalesCsv(
     formData.append("file", { uri: file.uri, name: file.name, type: file.mimeType || "text/csv" } as any);
   }
   return request<SalesImportResult>(
-    `/transactions/import/sales?platform=${platform}&dry_run=${dryRun ? "true" : "false"}`,
+    `/transactions/import/sales?platform=${platform}&dry_run=${dryRun ? "true" : "false"}&${ownClock()}`,
     { method: "POST", body: formData }
   );
 }
@@ -1139,6 +1202,12 @@ export interface BarcodeResolution {
   matched_by: "label" | "linked" | "upc" | "sku" | null;
   rule_name: string | null;
   item: InventoryItem | null;
+  /** The exact size the label is for. */
+  size?: string | null;
+  /** The one physical unit whose own sticker this is. */
+  unit?: string | null;
+  /** Why that unit can't be sold, like when it already was. */
+  unit_problem?: string | null;
 }
 
 export interface BarcodeRuleInput {
@@ -1315,6 +1384,8 @@ export interface SaleOrderLine {
   unit_price: string;
   /** Size variant sold, for items with custom_attributes.variants. */
   size?: string;
+  /** Numbers scanned off single units. */
+  units?: string[];
 }
 
 export interface PaymentPart {
@@ -1404,12 +1475,18 @@ export async function createTransaction(
   }
 }
 
+/** Take a whole sale back, every line or none. Safe to repeat after a lost reply. */
+export async function undoSaleOrder(orderId: string): Promise<SaleOrder> {
+  return request<SaleOrder>(`/transactions/order/${orderId}/undo`, { method: "POST", body: "{}" });
+}
+
 /** Record a multi-item checkout all-or-nothing (queued as one unit offline). */
 export async function createSaleOrder(payload: CreateSaleOrderPayload): Promise<SaleOrder> {
   const session = captureSession();
   const body = { ...payload, client_request_id: payload.client_request_id ?? requestKey("order") };
   if (!isOnline()) return queueSaleOrder(body, session);
   if (isConMode()) return instant(queueSaleOrder(body, session));
+  await bestEffortCache(session, () => rememberCheckout(body, session));
   try {
     const order = await request<SaleOrder>("/transactions/order", {
       method: "POST",
@@ -1418,8 +1495,10 @@ export async function createSaleOrder(payload: CreateSaleOrderPayload): Promise<
     await bestEffortCache(session, () => noteStockChange({ kind: "sale_order", body }, session));
     return order;
   } catch (e) {
-    if (isNetworkError(e)) return queueSaleOrder(body, session);
+    if (isNetworkError(e)) return await queueSaleOrder(body, session);
     throw e;
+  } finally {
+    await bestEffortCache(session, () => forgetCheckout(body.client_request_id, session));
   }
 }
 
@@ -1496,17 +1575,22 @@ export async function listTransactions(
 
 export async function refundTransaction(
   id: string,
-  reason?: string
+  reason?: string,
+  /** Rung up by mistake: its fee goes away too. */
+  undo = false,
 ): Promise<Transaction> {
   return request<Transaction>(`/transactions/${id}/refund`, {
     method: "POST",
-    body: JSON.stringify({ reason: reason || null }),
+    body: JSON.stringify({ reason: reason || null, ...(undo ? { undo } : {}) }),
   });
 }
 
 // ─── Dashboard Endpoints ─────────────────────────────
 
 export interface Dashboard {
+  estimated_value?: string | number;
+  items_estimated?: number;
+  items_to_match?: number;
   revenue_today: string;
   revenue_week: string;
   revenue_month: string;
@@ -1521,8 +1605,23 @@ export interface Dashboard {
   items_in_stock: number;
   items_listed: number;
   items_sold: number;
+  /** Absent from an older server or a cached copy. */
+  units_in_stock?: number;
+  items_missing_price?: number;
+  items_missing_cost?: number;
   total_transactions: number;
   total_refunds: number;
+}
+
+/** So "today", a month and a tax year start at the seller's own midnight. */
+export function ownClock(): string {
+  let zone = "";
+  try {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  } catch {
+    // An engine without time zones: the server falls back to UTC.
+  }
+  return new URLSearchParams({ tz: zone }).toString();
 }
 
 export async function getDashboard(): Promise<Dashboard> {
@@ -1533,7 +1632,7 @@ export async function getDashboard(): Promise<Dashboard> {
     if (cached) return cached;
   }
   try {
-    const d = await request<Dashboard>("/dashboard", {}, true, session);
+    const d = await request<Dashboard>(`/dashboard?${ownClock()}`, {}, true, session);
     await bestEffortCache(session, () => cacheDashboard(d, session));
     assertSession(session);
     return d;
@@ -1825,14 +1924,6 @@ export async function exportTransactionsCSV(): Promise<string> {
   return request<string>("/export/transactions");
 }
 
-export type LabelLayout = "thermal" | "sheet";
-
-/** Absolute URL for printable price labels (needs the auth header). */
-export function priceLabelsUrl(ids: string[], layout: LabelLayout = "thermal", perUnit = false): string {
-  const q = new URLSearchParams({ ids: ids.join(","), layout, per_unit: String(perUnit) });
-  return `${API_BASE_URL}/inventory/labels.pdf?${q.toString()}`;
-}
-
 /** Absolute URL for a checkout's branded PDF receipt (needs the auth header). */
 export function orderReceiptPdfUrl(orderId: string): string {
   return `${API_BASE_URL}/transactions/order/${encodeURIComponent(orderId)}/receipt.pdf`;
@@ -1856,12 +1947,12 @@ export interface TaxSummary extends TaxTotals {
 
 /** Year-end profit and loss by month and sales channel (Pro). */
 export async function getTaxSummary(year: number): Promise<TaxSummary> {
-  return request<TaxSummary>(`/export/tax-summary?year=${year}`);
+  return request<TaxSummary>(`/export/tax-summary?year=${year}&${ownClock()}`);
 }
 
 /** Absolute URL for the year's tax pack CSV (Pro). */
 export function taxPackCsvUrl(year: number): string {
-  return `${API_BASE_URL}/export/tax-pack?year=${year}`;
+  return `${API_BASE_URL}/export/tax-pack?year=${year}&${ownClock()}`;
 }
 
 /** Absolute URL for the styled .xlsx export with embedded item photos (Pro). */
@@ -1892,7 +1983,7 @@ export interface SellerProfile {
     color: string | null;
     condition: string | null;
     price: string | null;
-    status: string;
+    photo_front_url?: string | null; status: string;
   }[];
   disclaimer: string;
 }
@@ -2016,7 +2107,7 @@ export async function endShow(): Promise<void> {
 }
 
 export async function getAdvancedAnalytics(days = 30): Promise<AdvancedAnalytics> {
-  return request<AdvancedAnalytics>(`/dashboard/advanced?days=${days}`);
+  return request<AdvancedAnalytics>(`/dashboard/advanced?days=${days}&${ownClock()}`);
 }
 
 // ─── Lightspeed Integration ──────────────────────────
@@ -2723,13 +2814,13 @@ export interface Savings {
 
 /** Work Resqlo's integrations did for the seller this month. */
 export async function getSavings(): Promise<Savings> {
-  return request<Savings>("/dashboard/savings");
+  return request<Savings>(`/dashboard/savings?${ownClock()}`);
 }
 
 export interface AgingStock {
   days: number;
   count: number;
-  items: { id: string; name: string; expected_sell_price: string | null; buy_price: string | null; days_old: number }[];
+  items: { id: string; name: string; expected_sell_price: string | null; buy_price: string | null; photo_front_url?: string | null; days_old: number }[];
 }
 
 /** In-stock/listed items that have sat unsold the longest. */

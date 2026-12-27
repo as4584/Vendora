@@ -22,7 +22,7 @@ beforeEach(() => {
   mock.lookupScan.mockImplementation(async code => ({ code, item: code === "i" ? item : null,
     kind: code === "i" ? "item" : "location", location: code === "i" ? null : shelf } as any));
 });
-jest.mock("../services/api", () => ({ getToken: async () => "token" }));
+jest.mock("../services/api", () => ({ getItem: jest.fn().mockRejectedValue(new Error("Offline")), getToken: async () => "token" }));
 jest.mock("../utils/fileActions", () => ({ downloadAndShareRemote: jest.fn() }));
 import Locations from "../app/(tabs)/inventory/locations";
 import Location from "../app/(tabs)/inventory/location";
@@ -44,6 +44,7 @@ it("reviews the difference against the initial shelf level", async () => {
   fireEvent.press(await s.findByText("Count this shelf"));
   fireEvent.changeText(await s.findByLabelText("Quantity for Shirt"), "3");
   fireEvent.press(s.getByText("Review count"));
+  expect(s.getByTestId("item-thumb-empty")).toBeTruthy();
   expect(s.getByText(/Shirt.*-2/)).toBeTruthy();
   fireEvent.press(s.getByText("Save count"));
   await waitFor(() => expect(mock.recordCount).toHaveBeenCalledWith({
@@ -107,12 +108,12 @@ it("creates racks and shelves, searches and opens", async () => {
   mock.createLocation.mockRejectedValueOnce(new Error("Shelf already exists")).mockResolvedValue(shelf as any);
   const s = render(<Locations />);
   fireEvent.press(await s.findByText("Add a rack"));
-  fireEvent.changeText(s.getByLabelText("Prefix"), "b2");
-  fireEvent.changeText(s.getByLabelText("Rows"), "99");
+  fireEvent.changeText(s.getByLabelText("Rack name"), "b2");
+  fireEvent.changeText(s.getByLabelText("How many rows?"), "99");
   fireEvent.press(s.getByText("Create rack"));
   expect(mock.createLocationGrid).not.toHaveBeenCalled();
-  fireEvent.changeText(s.getByLabelText("Rows"), "2");
-  fireEvent.changeText(s.getByLabelText("Columns"), "4");
+  fireEvent.changeText(s.getByLabelText("How many rows?"), "2");
+  fireEvent.changeText(s.getByLabelText("How many across?"), "4");
   fireEvent.press(s.getByText("Create rack"));
   await s.findByText("1 added, 1 already there");
   expect(mock.createLocationGrid).toHaveBeenCalledWith("B2", 2, 4);
@@ -132,7 +133,7 @@ it("creates racks and shelves, searches and opens", async () => {
 it("picks a label size and clears or cancels cleanly", async () => {
   const s = render(<Locations />);
   fireEvent.press(await s.findByLabelText("Select A01-B2"));
-  fireEvent.press(s.getByText("Sheet"));
+  fireEvent.press(s.getByText(/Full page/));
   fireEvent.press(s.getByText("Print labels"));
   await waitFor(() => expect(mock.locationLabelsUrl).toHaveBeenCalledWith(["b"], "sheet"));
   fireEvent.press(await s.findByText("Clear selection"));

@@ -1,0 +1,110 @@
+[
+  {
+    "title": "Kith & New Balance Plush Fleece Williams III Hoodie - Black",
+    "handle": "khma030398-001",
+    "vendor": "Kith",
+    "product_type": "Hoodies",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 45147783725184,
+        "price": "245.00",
+        "compare_at_price": null,
+        "title": "XS",
+        "option1": "XS",
+        "option2": null,
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0094/2252/files/KHMA030398-001-Detail.jpg?v=1797442034"
+      }
+    ]
+  },
+  {
+    "title": "Kith & New Balance Plush Fleece Williams III Hoodie - Gamay",
+    "handle": "khma030398-7076",
+    "vendor": "Kith",
+    "product_type": "Hoodies",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 45147782873216,
+        "price": "245.00",
+        "compare_at_price": null,
+        "title": "XS",
+        "option1": "XS",
+        "option2": null,
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0094/2252/files/KHMA030398-7076-Detail.jpg?v=1797441876"
+      }
+    ]
+  },
+  {
+    "title": "&Kin & New Balance Plush Fleece Wilder Hoodie - Avenue",
+    "handle": "khma030397-279",
+    "vendor": "Kith",
+    "product_type": "Hoodies",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 45147782480000,
+        "price": "265.00",
+        "compare_at_price": null,
+        "title": "XS",
+        "option1": "XS",
+        "option2": null,
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0094/2252/files/KHMA030397-279-Detail_0bfa2707-f0a3-46f1-b1bb-7588c5396222.jpg?v=1797441972"
+      }
+    ]
+  }
+]

@@ -101,16 +101,14 @@ describe('comps cache', () => {
 
 describe('storage failures never surface', () => {
   beforeEach(async () => {
-    jest.restoreAllMocks();
     await AsyncStorage.clear();
     resetConModeForTests();
     resetCompsCacheForTests();
   });
-  afterEach(() => jest.restoreAllMocks());
-
   it('swallows write, clear and background-refresh failures', async () => {
-    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk full'));
-    jest.spyOn(AsyncStorage, 'removeItem').mockRejectedValue(new Error('disk full'));
+    // Swapped and put back by hand: restoreAllMocks would also empty the shared storage mock.
+    const { setItem, removeItem } = AsyncStorage;
+    AsyncStorage.setItem = AsyncStorage.removeItem = async () => { throw new Error('disk full'); };
     setConMode(true);
     let t = 0;
     const now = () => t;
@@ -119,5 +117,6 @@ describe('storage failures never surface', () => {
     expect(await cachedComps('fail-k', async () => { throw new Error('offline'); }, { now, preferCache: true })).toBe(1);
     clearCompsCache();
     await new Promise((r) => setImmediate(r));
+    Object.assign(AsyncStorage, { setItem, removeItem });
   });
 });

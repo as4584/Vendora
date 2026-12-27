@@ -110,7 +110,7 @@ describe("offline invoices", () => {
 
   it("keeps it queued on a transient failure", async () => {
     const offline = require("../services/offline/inventory");
-    await offline.queueCreateInvoice(PAYLOAD);
+    await offline.queueCreateInvoice({ ...PAYLOAD, items: [PAYLOAD.items[1]] });
     require("../services/offline/sender").setSender(jest.fn().mockRejectedValue(apiError(503, "down")));
     await offline.flushOutbox();
     expect(await read(OUTBOX)).toHaveLength(1);

@@ -12,6 +12,7 @@ const moreTab = (page: Page) => page.getByRole("tab", { name: /More$/ });
 
 async function openMoreRoute(page: Page, title: "Customers" | "Settings") {
   await moreTab(page).click();
+  await page.getByLabel("Find a tool").fill(title);
   await page.getByText(title, { exact: true }).click();
 }
 

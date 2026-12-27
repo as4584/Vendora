@@ -8,8 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import {
-    Linking,
-    View,
+        View,
     Text,
     TextInput,
     TouchableOpacity,
@@ -27,6 +26,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as api from "../../../services/api";
+import { useAttempt } from "../../../components/useAttempt";
+import { openCameraSettings } from "../../../utils/device";
 import { captureSession, isCurrentSession } from "../../../services/session";
 import { isTempId } from "../../../services/offline";
 import { ScannerOverlay } from "../../../components/ScannerOverlay";
@@ -90,15 +91,23 @@ function scanNoteFor(match: "memory" | "inventory" | "catalog"): string {
     return "Filled from the Resqlo catalog. Check it and save.";
 }
 
+/** This page stays alive in the background, so each save, scanned code or copied item needs a clean form. */
 export default function AddItemScreen() {
+    const { upc, like } = useLocalSearchParams<{ upc?: string; like?: string }>();
+    const [round, setRound] = useState(0);
+    return <AddItemForm key={`${round}:${upc ?? ""}:${like ?? ""}`} onSaved={() => setRound((r) => r + 1)} />;
+}
+
+function AddItemForm({ onSaved }: { onSaved: () => void }) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const attempt = useAttempt();
 
     // Form state
     const [name, setName] = useState("");
     const [category, setCategory] = useState("");
     const [sku, setSku] = useState("");
-    const { upc: scannedUpc } = useLocalSearchParams<{ upc?: string }>();
+    const { upc: scannedUpc, like } = useLocalSearchParams<{ upc?: string; like?: string }>();
     const [upc, setUpc] = useState(typeof scannedUpc === "string" ? scannedUpc : "");
     const [size, setSize] = useState("");
     const [color, setColor] = useState("");
@@ -136,6 +145,23 @@ export default function AddItemScreen() {
     const [liveOpen, setLiveOpen] = useState(false);
 
     const session = captureSession();
+    // Another color of something already in stock: only the color and sizes are left to fill in.
+    useEffect(() => {
+        if (!like) return;
+        let active = true;
+        api.getItem(like).then((item) => {
+            if (!active) return;
+            setName(item.name);
+            setCategory(item.category ?? "");
+            setCondition(item.condition ?? "");
+            setBuyPrice(item.buy_price ?? "");
+            setExpectedPrice(item.expected_sell_price ?? "");
+            setPlatform(item.platform ?? "");
+            setVendorName(item.vendor_name ?? "");
+            setScanNote("Same item, new color. Type the color and how many came in.");
+        }).catch(() => undefined);
+        return () => { active = false; };
+    }, [like]);
     // Bring this account's barcode memory onto the phone so scans work offline.
     useEffect(() => {
         // Learn barcodes from this account's inventory once on this device.
@@ -228,7 +254,7 @@ export default function AddItemScreen() {
                 ? [{ text: "OK" }]
                 : [
                       { text: "Not now", style: "cancel" },
-                      { text: "Open Settings", onPress: () => void Linking.openSettings() },
+                      { text: "Open Settings", onPress: () => openCameraSettings() },
                   ],
         );
         return false;
@@ -256,7 +282,7 @@ export default function AddItemScreen() {
                         ? [{ text: "OK" }]
                         : [
                               { text: "Not now", style: "cancel" },
-                              { text: "Open Settings", onPress: () => void Linking.openSettings() },
+                              { text: "Open Settings", onPress: () => openCameraSettings() },
                           ],
                 );
                 return;
@@ -445,7 +471,7 @@ export default function AddItemScreen() {
     };
 
     // ── Submit ───────────────────────────────────────────────────────────────
-    const handleSubmit = async () => {
+    const handleSubmit = async (print: boolean) => {
         if (!isCurrentSession(session)) return;
         if (!name.trim()) {
             Alert.alert("Required", "Item name is required.");
@@ -477,7 +503,7 @@ export default function AddItemScreen() {
                     : undefined,
             };
 
-            const created = await api.createItem(payload);
+            const created = await api.createItem({ ...payload, client_request_id: attempt(payload) });
             if (!isCurrentSession(session)) return;
 
             // Teach smart scan what this barcode is (phone first, then account).
@@ -497,26 +523,33 @@ export default function AddItemScreen() {
             }
             const queuedOffline = isTempId(created.id);
 
-            // Photos upload to a dedicated endpoint that needs a connection and a
-            // real (server-assigned) item id. Offline, the item is queued now and
-            // photos can be added after it syncs.
-            if ((frontPhoto || backPhoto) && !queuedOffline) {
-                try {
-                    await api.uploadItemPhotos(created.id, frontPhoto, backPhoto);
-                } catch {
-                    console.warn("Photo save failed — item still created.");
-                }
+            // Without signal the photos wait on this phone and follow the item up.
+            let photoNote = "";
+            if (frontPhoto || backPhoto) {
+                await api.uploadItemPhotos(created.id, frontPhoto, backPhoto).catch(() => {
+                    photoNote = "\n\nIts photo didn't save. Add it again from the item's page.";
+                });
             }
 
             if (!isCurrentSession(session)) return;
             triggerHaptic("success");
             playSound("sale");
+            if (print && !queuedOffline) {
+                const lines = payload.custom_attributes
+                    ? variants.filter((v) => v.quantity > 0).map((v) => [v.size, v.quantity])
+                    : [[null, totalQty]];
+                router.replace({ pathname: "/inventory/label", params: { id: created.id, lines: JSON.stringify(lines) } });
+                onSaved();
+                return;
+            }
             Alert.alert(
                 queuedOffline ? "Saved offline" : "Added",
                 queuedOffline
-                    ? "Item saved on your device — it'll sync automatically when you're back online."
-                    : "Item saved to inventory!",
-                [{ text: "OK", onPress: () => router.replace("/(tabs)/inventory") }],
+                    ? print
+                        ? `Saved on this phone. Print its labels from the item when you're back online.${photoNote}`
+                        : `Item saved on your device — it'll sync automatically when you're back online.${photoNote}`
+                    : `Item saved to inventory!${photoNote}`,
+                [{ text: "OK", onPress: () => { router.replace("/(tabs)/inventory"); onSaved(); } }],
             );
         } catch (err: any) {
             if (!isCurrentSession(session)) return;
@@ -668,10 +701,10 @@ export default function AddItemScreen() {
                 </View>
 
                 {/* UPC with barcode scan */}
-                <Text style={styles.label}>UPC / Barcode</Text>
+                <Text style={styles.label}>Barcode (UPC)</Text>
                 <View style={styles.skuRow}>
                     <TextInput
-                        accessibilityLabel="UPC or Barcode"
+                        accessibilityLabel="Barcode (UPC)"
                         style={[styles.input, styles.skuInput]}
                         placeholder="Scan or type barcode"
                         placeholderTextColor={COLORS.textSoft}
@@ -834,14 +867,24 @@ export default function AddItemScreen() {
 
                 {/* ── Submit ── */}
                 <Button
-                    label="Add to Inventory"
+                    label="Save & Print"
+                    leadingIcon="print-outline"
                     size="lg"
                     fullWidth
                     haptic="success"
                     loading={loading}
                     disabled={loading}
-                    onPress={handleSubmit}
+                    onPress={() => void handleSubmit(true)}
                     style={styles.submitButton}
+                />
+                <Button
+                    label="Save Without Printing"
+                    variant="secondary"
+                    size="lg"
+                    fullWidth
+                    disabled={loading}
+                    onPress={() => void handleSubmit(false)}
+                    style={{ marginTop: 12 }}
                 />
             </ScrollView>
 

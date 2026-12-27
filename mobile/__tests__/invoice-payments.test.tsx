@@ -107,7 +107,7 @@ describe('InvoicePayments', () => {
     await act(async () => {
       fireEvent.press(screen.getByText('Save payment'));
     });
-    expect(record).toHaveBeenCalledWith('inv-1', { amount: '30.00', method: 'zelle', note: 'deposit' });
+    expect(record).toHaveBeenCalledWith('inv-1', { amount: '30.00', method: 'zelle', note: 'deposit', client_request_id: expect.any(String) });
     expect(onRecorded).toHaveBeenCalledWith(PARTIAL);
     expect(screen.queryByLabelText('Payment amount')).toBeNull();
   });
@@ -121,7 +121,7 @@ describe('InvoicePayments', () => {
     await act(async () => {
       fireEvent.press(screen.getByText('Save payment'));
     });
-    expect(record).toHaveBeenCalledWith('inv-1', { amount: '70.00', method: 'cash', note: undefined });
+    expect(record).toHaveBeenCalledWith('inv-1', { amount: '70.00', method: 'cash', note: undefined, client_request_id: expect.any(String) });
   });
 
   it('rejects overpayment and empty amounts before calling the server', () => {
@@ -186,4 +186,13 @@ describe('invoice preview balance', () => {
     const screen = render(<InvoicePreviewScreen />);
     await waitFor(() => expect(screen.getAllByText(/PENDING SYNC|Pending sync/).length).toBe(2));
   });
+});
+
+it('uses one request id until a payment is answered, so a lost reply is not recorded twice', async () => {
+  const { useAttempt } = require('../components/useAttempt');
+  const { renderHook } = require('@testing-library/react-native');
+  const { result } = renderHook(() => useAttempt());
+  const first = result.current({ amount: '5.00' });
+  expect(result.current({ amount: '5.00' })).toBe(first);
+  expect(result.current({ amount: '6.00' })).not.toBe(first);
 });

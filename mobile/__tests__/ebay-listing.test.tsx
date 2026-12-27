@@ -52,6 +52,12 @@ const LIVE: api.EbayListing = {
 beforeEach(() => jest.clearAllMocks());
 
 describe('helpers', () => {
+  it('reads decimal commas in listing and offer prices and rejects broken groups', () => {
+    expect(normalizePrice('12,50')).toBe('12.50');
+    expect(normalizePrice('1.250,50')).toBe('1250.50');
+    expect(normalizePrice('1,2,50')).toBeNull();
+  });
+
   it('builds title, condition and price', () => {
     expect(defaultEbayTitle(ITEM)).toBe('Nike Jordan 1 Chicago Size 10');
     expect(defaultEbayTitle({ ...ITEM, name: 'Nike Dunk', size: null } as any)).toBe('Nike Dunk');

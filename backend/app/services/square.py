@@ -30,6 +30,7 @@ from app.models.inventory import InventoryExternalLink, InventoryItem, Inventory
 from app.models.square import SquareCredential
 from app.models.transaction import Transaction
 from app.security.token_encryption import decrypt_token, encrypt_token
+from app.services.inventory import _lock_fresh, book_shop_sale, follow_shop_count, read_shop_json, shop_time
 from app.services.providers.base import ProviderAdapter, SyncResult
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,9 @@ class SquareService(ProviderAdapter):
             if merchant_id is not None:
                 cred.merchant_id = merchant_id
             if location_id is not None:
+                if location_id != cred.location_id:
+                    # Another location's counts: start over, the difference between the two isn't a sale.
+                    db.query(InventoryExternalLink).filter_by(user_id=user_id, provider="square").update({"last_quantity": None})
                 cred.location_id = location_id
         else:
             cred = SquareCredential(
@@ -129,13 +133,7 @@ class SquareService(ProviderAdapter):
                 params: dict = {"types": "ITEM"}
                 if cursor:
                     params["cursor"] = cursor
-                resp = await client.get("/v2/catalog/list", headers=headers, params=params)
-                if resp.status_code >= 400:
-                    logger.error(
-                        "Square catalog API error %s: %s", resp.status_code, resp.text[:500]
-                    )
-                    break
-                data = resp.json()
+                data = await read_shop_json("Square", client.get("/v2/catalog/list", headers=headers, params=params))
                 results.extend(data.get("objects", []))
                 cursor = data.get("cursor")
                 if not cursor:
@@ -151,7 +149,8 @@ class SquareService(ProviderAdapter):
     ) -> dict[str, int]:
         """Batch-fetch IN_STOCK inventory counts for the supplied variation IDs.
 
-        Returns ``{variation_id: total_in_stock_quantity}``.
+        Returns ``{variation_id: total_in_stock_quantity}``. A variation Square
+        doesn't count is left out.
         Quantities are summed across locations unless location_id is given.
         """
         if not variation_ids:
@@ -174,19 +173,11 @@ class SquareService(ProviderAdapter):
                 while True:
                     if cursor:
                         body["cursor"] = cursor
-                    resp = await client.post(
+                    data = await read_shop_json("Square", client.post(
                         "/v2/inventory/counts/batch-retrieve",
                         headers=headers,
                         json=body,
-                    )
-                    if resp.status_code >= 400:
-                        logger.error(
-                            "Square inventory API error %s: %s",
-                            resp.status_code,
-                            resp.text[:500],
-                        )
-                        break
-                    data = resp.json()
+                    ))
                     for count in data.get("counts", []):
                         if count.get("state") != "IN_STOCK":
                             continue
@@ -196,7 +187,7 @@ class SquareService(ProviderAdapter):
                         try:
                             qty = int(float(count.get("quantity", "0")))
                         except (ValueError, TypeError):
-                            qty = 0
+                            continue
                         qty_map[vid] = qty_map.get(vid, 0) + qty
                     cursor = data.get("cursor")
                     if not cursor:
@@ -219,7 +210,7 @@ class SquareService(ProviderAdapter):
         db: Session,
         user_id: uuid.UUID,
         variation: dict,
-        qty: int,
+        qty: Optional[int],
         parent_name: str,
         run: object,
     ) -> tuple[Optional[InventoryItem], bool]:
@@ -234,7 +225,7 @@ class SquareService(ProviderAdapter):
 
         On update:
           - Rewrites name / sku / price.
-          - Writes a 'sync' ledger entry only if quantity changed.
+          - Applies what changed in Square's count since last time ('sync' ledger entry).
 
         Returns (item, created).
         Returns (None, False) when the variation must be skipped (stale link,
@@ -310,34 +301,23 @@ class SquareService(ProviderAdapter):
 
         if item:
             # ── Update existing item ──────────────────────────────────────────
-            old_qty = item.quantity
+            _lock_fresh(db, item)  # always the item before its link
             item.name = name
             if sku:
                 item.sku = sku
             item.expected_sell_price = price
             db.add(item)
 
-            if qty != old_qty:
-                item.quantity = qty
-                db.add(
-                    InventoryStockLedger(
-                        inventory_item_id=item.id,
-                        user_id=user_id,
-                        delta_quantity=qty - old_qty,
-                        quantity_after=qty,
-                        event_type="sync",
-                        source_type="square",
-                        source_id=variation_id,
-                    )
-                )
-
             link.external_sku = sku
             link.last_synced_at = now
             db.add(link)
+            follow_shop_count(db, item, link, qty)
 
             return item, False
 
         # ── Create new item + link ────────────────────────────────────────────
+        told = None if qty is None else max(0, qty)  # None: not counted there
+        qty = told or 0
         item = InventoryItem(
             user_id=user_id,
             name=name,
@@ -359,6 +339,7 @@ class SquareService(ProviderAdapter):
                 external_id=variation_id,
                 external_sku=sku,
                 last_synced_at=now,
+                last_quantity=told,
             )
         )
 
@@ -373,7 +354,7 @@ class SquareService(ProviderAdapter):
                     event_type="import_adjust",
                     source_type="square",
                     source_id=variation_id,
-                    idempotency_key=f"square:import:{variation_id}",
+                    idempotency_key=f"square:import:{item.id}",
                 )
             )
 
@@ -408,15 +389,7 @@ class SquareService(ProviderAdapter):
         payments: list[dict] = []
         async with httpx.AsyncClient(base_url=_SQUARE_BASE, timeout=30) as client:
             while True:
-                resp = await client.get("/v2/payments", headers=headers, params=params)
-                if resp.status_code >= 400:
-                    logger.error(
-                        "Square Payments API error %s: %s",
-                        resp.status_code,
-                        resp.text[:500],
-                    )
-                    break
-                data = resp.json()
+                data = await read_shop_json("Square", client.get("/v2/payments", headers=headers, params=params))
                 payments.extend(data.get("payments") or [])
                 cursor = data.get("cursor")
                 if not cursor:
@@ -441,10 +414,9 @@ class SquareService(ProviderAdapter):
         if not payment_id:
             return None, False
 
-        # Amount: Square returns total_money.amount in cents
-        total_money = payment.get("total_money") or {}
-        amount_cents = total_money.get("amount", 0) or 0
-        amount = Decimal(str(amount_cents)) / Decimal("100")
+        def dollars(field: str) -> Decimal:
+            """Square returns amounts in cents."""
+            return Decimal(str((payment.get(field) or {}).get("amount") or 0)) / Decimal("100")
 
         # Map Square status to Resqlo status
         sq_status = (payment.get("status") or "").upper()
@@ -452,8 +424,8 @@ class SquareService(ProviderAdapter):
             "COMPLETED": "completed",
             "APPROVED": "completed",
             "PENDING": "pending",
-            "CANCELED": "refunded",
-            "FAILED": "refunded",
+            "CANCELED": "failed",
+            "FAILED": "failed",
         }
         txn_status = status_map.get(sq_status, "completed")
 
@@ -467,27 +439,19 @@ class SquareService(ProviderAdapter):
             .one_or_none()
         )
 
-        if existing:
-            # Idempotent update — only touch mutable fields
-            existing.gross_amount = amount
-            existing.net_amount = amount
-            existing.status = txn_status
-            db.add(existing)
-            return existing, False
-
-        txn = Transaction(
+        txn = existing or Transaction(
             user_id=user_id,
             source="square",
             external_reference_id=payment_id,
-            gross_amount=amount,
             fee_amount=Decimal("0.00"),
-            net_amount=amount,
             method="other",
-            status=txn_status,
             notes=f"Imported from Square payment {payment_id}",
         )
-        db.add(txn)
-        return txn, True
+        book_shop_sale(
+            db, txn, total=dollars("total_money"), refunded=dollars("refunded_money"),
+            when=shop_time(payment.get("created_at")), sale_status=txn_status,
+        )
+        return txn, existing is None
 
     # ── ProviderAdapter._do_sync ──────────────────────────────────────────────
 
@@ -498,8 +462,10 @@ class SquareService(ProviderAdapter):
 
         Step 1: Fetch all ITEM catalog objects (paginated).
         Step 2: Collect all ITEM_VARIATION objects with their parent name.
-        Step 3: Batch-fetch IN_STOCK inventory counts.
+        Step 3: Batch-fetch IN_STOCK inventory counts, and the payments.
         Step 4: Upsert each variation into the canonical inventory tables.
+
+        Everything is fetched before anything is written.
         """
 
         cred = self._get_credential(db, user_id)
@@ -530,16 +496,19 @@ class SquareService(ProviderAdapter):
         qty_map = await self._fetch_inventory_counts(
             decrypt_token(cred.access_token), variation_ids, cred.location_id
         )
+        payments = await self._fetch_payments(
+            decrypt_token(cred.access_token), location_id=cred.location_id
+        )
 
         # ── Step 4: Upsert ────────────────────────────────────────────────────
         for variation, parent_name in all_variations:
             vid = variation.get("id", "")
-            qty = qty_map.get(vid, 0)
 
             try:
-                item, created = self._upsert_item(
-                    db, user_id, variation, qty, parent_name, run
-                )
+                with db.begin_nested():
+                    item, created = self._upsert_item(
+                        db, user_id, variation, qty_map.get(vid), parent_name, run
+                    )
                 if item is None:
                     result.items_skipped += 1
                     result.errors_count += 1
@@ -561,26 +530,21 @@ class SquareService(ProviderAdapter):
                     details={"error": str(exc)[:500]},
                 )
                 result.errors_count += 1
+            db.commit()  # let go of the item, or a checkout would wait for the whole sync
 
         # ── Step 5: Payments ──────────────────────────────────────────────────
-        try:
-            payments = await self._fetch_payments(
-                decrypt_token(cred.access_token), location_id=cred.location_id
-            )
-            for payment in payments:
-                try:
+        for payment in payments:
+            try:
+                with db.begin_nested():
                     txn, created = self._upsert_payment(db, user_id, payment, run)
-                    if txn is not None:
-                        if created:
-                            result.transactions_imported += 1
-                        else:
-                            result.transactions_updated += 1
-                except Exception as exc:
-                    logger.error("Square: error upserting payment %s: %s", payment.get("id"), exc)
-                    result.errors_count += 1
-        except Exception as exc:
-            logger.error("Square: payment fetch failed: %s", exc)
-            # Non-fatal — inventory import already succeeded
+                if txn is not None:
+                    if created:
+                        result.transactions_imported += 1
+                    else:
+                        result.transactions_updated += 1
+            except Exception as exc:
+                logger.error("Square: error upserting payment %s: %s", payment.get("id"), exc)
+                result.errors_count += 1
 
         return result
 

@@ -20,7 +20,7 @@ from app.models.barcode import BarcodeRule, ItemBarcode
 from app.models.customer import Customer
 from app.models.inventory import InventoryImportJob, InventoryImportRow, InventoryItem
 from app.models.invoice import Invoice
-from app.models.locations import InventoryLocation
+from app.models.locations import InventoryLocation, StockMovement
 from app.models.provider import ProviderSyncRun, ReconciliationIssue
 from app.models.provider_outbox import ProviderOutbox
 from app.models.scan_memory import ScanMemory
@@ -67,6 +67,7 @@ def _param_kind(path: str, name: str) -> str:
         "upload_id": "import_upload",
         "rule_id": "barcode_rule",
         "location_id": "location",
+        "restock_id": "restock",
         "code": "barcode_link",
     }[name]
 
@@ -102,7 +103,8 @@ def victim_objects(db, test_user, tmp_path, monkeypatch):
     rule = BarcodeRule(user_id=uid, name="Victim rule", prefix="VIC")
     link = ItemBarcode(user_id=uid, inventory_item_id=item.id, code="VICTIMTAG")
     shelf = InventoryLocation(user_id=uid, code="VICTIM-1", barcode="RSL-V1CT1M")
-    db.add_all([issue, outbox, listing, memory, customer, import_row, rule, link, shelf])
+    restock = StockMovement(user_id=uid, item_id=item.id, kind="receive", quantity=1, lines=[{"size": "", "quantity": 1}])
+    db.add_all([restock, issue, outbox, listing, memory, customer, import_row, rule, link, shelf])
     db.flush()
     return {
         "item": item.id, "order": order_id, "txn": txn.id, "invoice": invoice.id,
@@ -111,16 +113,18 @@ def victim_objects(db, test_user, tmp_path, monkeypatch):
         "customer": customer.id, "import_row": import_row.id,
         "import_upload": upload_id,
         "barcode_rule": rule.id, "barcode_link": "VICTIMTAG", "location": shelf.id,
+        "restock": restock.id,
     }
 
 
 BODIES = {
-    "PUT": {"name": "pwned", "customer_name": "pwned", "index": 0, "data": "cHduZWQ=", "prefix": "PWN",
+    "PUT": {"name": "pwned", "customer_name": "pwned", "on": True, "undone": True, "index": 0, "data": "cHduZWQ=", "prefix": "PWN", "code": "PWNED",
             "items": [{"description": "x", "quantity": 1, "unit_price": "1.00"}]},
     "PATCH": {"status": "sold", "price": "1.00", "quantity": 0, "amount": "1.00",
               "photo_front": None, "resolution_note": "x"},
     "POST": {"amount": "1.00", "method": "cash", "price": "1.00", "quantity": 1,
-             "product_id": "p", "variant_id": "v", "filename": "pwned.csv", "code": "PWNED"},
+             "product_id": "p", "variant_id": "v", "filename": "pwned.csv", "code": "PWNED",
+             "client_request_id": "pwned-request", "lines": [{"quantity": 1}]},
 }
 
 

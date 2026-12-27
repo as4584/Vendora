@@ -63,7 +63,7 @@ describe('api base url selection', () => {
     await api.getDashboard();
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://vendora.lexmakesit.com/api/v1/dashboard',
+      expect.stringMatching(/^https:\/\/vendora\.lexmakesit\.com\/api\/v1\/dashboard\?tz=/),
       expect.any(Object),
     );
   });
@@ -100,7 +100,7 @@ describe('api base url selection', () => {
     await api.getDashboard();
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://example.test/api/v1/dashboard',
+      expect.stringMatching(/^https:\/\/example\.test\/api\/v1\/dashboard\?tz=/),
       expect.any(Object),
     );
   });

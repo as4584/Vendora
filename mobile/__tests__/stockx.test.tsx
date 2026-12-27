@@ -65,7 +65,7 @@ describe('StockxSettingsCard', () => {
   it('shows not configured', async () => {
     m.getStockxStatus.mockResolvedValue({ ...READY, configured: false, connected: false });
     render(<StockxSettingsCard />);
-    expect(await screen.findByText('StockX not configured')).toBeTruthy();
+    expect(await screen.findByText(/coming soon/i)).toBeTruthy();
     expect(screen.queryByText('Connect StockX')).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe('StockxItemCard', () => {
   it('degrades when not configured or not connected', async () => {
     m.getStockxStatus.mockResolvedValueOnce({ ...READY, configured: false });
     const view = render(<StockxItemCard itemId="i1" />);
-    expect(await screen.findByText('StockX not configured')).toBeTruthy();
+    expect(await screen.findByText(/coming soon/i)).toBeTruthy();
     view.unmount();
     m.getStockxStatus.mockResolvedValueOnce({ ...READY, connected: false });
     render(<StockxItemCard itemId="i1" />);

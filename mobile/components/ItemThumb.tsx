@@ -1,11 +1,10 @@
 /** Small product photo for list rows (cart, pickers); an icon when there's no photo. */
 import { Image, StyleSheet, View } from "react-native";
-import type { InventoryItem } from "../services/api";
-import { resolvedPhoto } from "../utils/inventory";
+import { resolvedPhoto, type Pictured } from "../utils/inventory";
 import { COLORS, RADII } from "../theme/tokens";
 import { Icon } from "./ui";
 
-export function ItemThumb({ item, size = 44 }: { item: InventoryItem; size?: number }) {
+export function ItemThumb({ item, size = 44 }: { item: Pictured; size?: number }) {
   const uri = resolvedPhoto(item, "front") || resolvedPhoto(item, "back");
   const box = { width: size, height: size, borderRadius: Math.min(RADII.md, size / 4) };
   return uri ? (

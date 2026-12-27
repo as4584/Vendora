@@ -34,6 +34,9 @@ from app.models.inventory import InventoryItem, InventoryExternalLink, Inventory
 from app.models.provider import ProviderSyncRun
 from app.models.transaction import Transaction
 from app.security.token_encryption import decrypt_token, encrypt_token
+from app.services.inventory import (
+    ShopError, _lock_fresh, book_shop_sale, deduct_stock, follow_shop_count, lock_items, read_shop, read_shop_json, restore_stock, shop_time,
+)
 from app.services.providers.base import ProviderAdapter, SyncResult
 
 logger = logging.getLogger(__name__)
@@ -290,19 +293,17 @@ class EbayService(ProviderAdapter):
 
     async def _get_json(
         self, access_token: str, url: str, params: Optional[dict] = None
-    ) -> Optional[dict]:
+    ) -> dict:
         headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
         async with httpx.AsyncClient(timeout=30, transport=self.transport) as client:
-            resp = await client.get(url, headers=headers, params=params or {})
-        if resp.status_code == 429:
+            try:
+                return await read_shop_json("eBay", client.get(url, headers=headers, params=params or {}))
+            except ShopError as exc:
+                if exc.code != 429:
+                    raise
             logger.warning("eBay rate limit hit, sleeping 30s")
             await asyncio.sleep(30)
-            async with httpx.AsyncClient(timeout=30, transport=self.transport) as client:
-                resp = await client.get(url, headers=headers, params=params or {})
-        if resp.status_code >= 400:
-            logger.error("eBay API error %s at %s: %s", resp.status_code, url, resp.text[:500])
-            return None
-        return resp.json()
+            return await read_shop_json("eBay", client.get(url, headers=headers, params=params or {}))
 
     async def _get_inventory_items(self, access_token: str) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
@@ -313,8 +314,6 @@ class EbayService(ProviderAdapter):
                 f"{self.api_base}/sell/inventory/v1/inventory_item",
                 {"limit": _PAGE_SIZE, "offset": offset},
             )
-            if not data:
-                break
             batch = data.get("inventoryItems", []) or []
             results.extend(batch)
             total = int(data.get("total", len(results)))
@@ -326,12 +325,13 @@ class EbayService(ProviderAdapter):
 
     async def _get_offer_price(self, access_token: str, sku: str) -> Optional[Decimal]:
         """Best-effort: read the published offer price for a SKU."""
-        data = await self._get_json(
-            access_token,
-            f"{self.api_base}/sell/inventory/v1/offer",
-            {"sku": sku},
-        )
-        if not data:
+        try:
+            data = await self._get_json(
+                access_token,
+                f"{self.api_base}/sell/inventory/v1/offer",
+                {"sku": sku},
+            )
+        except ShopError:  # eBay also answers 404 when a SKU simply has no offer
             return None
         offers = data.get("offers", []) or []
         for offer in offers:
@@ -349,8 +349,6 @@ class EbayService(ProviderAdapter):
                 f"{self.api_base}/sell/fulfillment/v1/order",
                 {"limit": _ORDER_PAGE_SIZE, "offset": offset},
             )
-            if not data:
-                break
             batch = data.get("orders", []) or []
             results.extend(batch)
             total = int(data.get("total", len(results)))
@@ -391,15 +389,10 @@ class EbayService(ProviderAdapter):
                     "</Pagination></ActiveList><DetailLevel>ReturnAll</DetailLevel>"
                     "</GetMyeBaySellingRequest>"
                 )
-                try:
-                    resp = await client.post(self.trading_url, content=body, headers=headers)
-                except httpx.HTTPError as exc:
-                    logger.error("eBay Trading API request failed: %s", exc)
-                    break
-                if resp.status_code != 200:
-                    logger.error("eBay Trading API error %s: %s", resp.status_code, resp.text[:500])
-                    break
+                resp = await read_shop("eBay", client.post(self.trading_url, content=body, headers=headers))
                 listings, total_pages = self._parse_my_ebay_selling(resp.text)
+                if not total_pages:
+                    raise ShopError("eBay")
                 results.extend(listings)
                 if page >= total_pages:
                     break
@@ -409,7 +402,7 @@ class EbayService(ProviderAdapter):
 
     @classmethod
     def _parse_my_ebay_selling(cls, xml_text: str) -> tuple[list[dict[str, Any]], int]:
-        """Parse a GetMyeBaySelling response into (listings, total_pages)."""
+        """Parse a GetMyeBaySelling response into (listings, total_pages). 0 pages: it couldn't be read."""
         # eBay never sends a DTD; refuse one rather than expand entities.
         if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
             logger.error("eBay Trading API response contained a DTD; ignoring")
@@ -426,7 +419,7 @@ class EbayService(ProviderAdapter):
             return [], 0
         active = root.find("e:ActiveList", _TRADING_NS)
         if active is None:
-            return [], 0
+            return [], 1
         pages_text = active.findtext("e:PaginationResult/e:TotalNumberOfPages", default="1", namespaces=_TRADING_NS)
         total_pages = int(pages_text) if pages_text.isdigit() else 1
         listings: list[dict[str, Any]] = []
@@ -487,7 +480,8 @@ class EbayService(ProviderAdapter):
 
         availability = eb_item.get("availability") or {}
         ship_avail = availability.get("shipToLocationAvailability") or {}
-        new_qty = int(ship_avail.get("quantity", 0) or 0)
+        told = ship_avail.get("quantity")
+        told = None if told is None else max(0, int(told))
 
         link = (
             db.query(InventoryExternalLink)
@@ -517,11 +511,12 @@ class EbayService(ProviderAdapter):
             # Listed from Resqlo: Resqlo owns name/price/stock and pushes them to
             # eBay (eBay's quantity is only the listed cap), so never pull back.
             link.last_synced_at = now
+            link.last_quantity = None
             db.add(link)
             return item, False
 
         if item:
-            old_qty = item.quantity
+            _lock_fresh(db, item)  # always the item before its link
             item.name = name
             item.sku = shown_sku
             item.upc = upc or item.upc
@@ -531,23 +526,14 @@ class EbayService(ProviderAdapter):
                 item.photo_front_url = photo_front
             db.add(item)
 
-            if new_qty != old_qty:
-                item.quantity = new_qty
-                db.add(InventoryStockLedger(
-                    inventory_item_id=item.id,
-                    user_id=user_id,
-                    delta_quantity=new_qty - old_qty,
-                    quantity_after=new_qty,
-                    event_type="sync",
-                    source_type="ebay",
-                    source_id=sku,
-                ))
             link.external_sku = sku
             link.last_synced_at = now
             db.add(link)
+            follow_shop_count(db, item, link, told)
             return item, False
 
         # Create new item + link
+        new_qty = told or 0
         item = InventoryItem(
             user_id=user_id,
             name=name,
@@ -570,6 +556,7 @@ class EbayService(ProviderAdapter):
             external_id=sku,
             external_sku=sku,
             last_synced_at=now,
+            last_quantity=told,
         ))
 
         if new_qty > 0:
@@ -601,34 +588,57 @@ class EbayService(ProviderAdapter):
         pricing = eb_order.get("pricingSummary") or {}
         gross = self._safe_decimal((pricing.get("total") or {}).get("value", "0.00"))
 
-        if existing:
-            existing.gross_amount = gross
-            # Keep eBay fees from the Finances sync (net = gross - fees).
-            existing.net_amount = gross - (existing.fee_amount or Decimal("0.00"))
-            return existing, False
+        refunds = (eb_order.get("paymentSummary") or {}).get("refunds") or []
+        refunded = sum((
+            self._safe_decimal((r.get("amount") or {}).get("value", "0.00"))
+            for r in refunds if str(r.get("refundStatus")).upper() != "FAILED"
+        ), Decimal("0.00"))
+        gone = self._cancelled(eb_order) or eb_order.get("orderPaymentStatus") == "FULLY_REFUNDED"
 
-        txn = Transaction(
+        # An existing sale keeps its eBay fees from the Finances sync (net = gross - fees).
+        txn = existing or Transaction(
             user_id=user_id,
             method="other",
-            status="completed",
-            gross_amount=gross,
             fee_amount=Decimal("0.00"),
-            net_amount=gross,
             external_reference_id=order_id,
             notes=f"eBay order #{order_id}",
             source="ebay",
         )
-        db.add(txn)
-        return txn, True
+        book_shop_sale(
+            db, txn, total=gross, refunded=refunded, when=shop_time(eb_order.get("creationDate")),
+            sale_status="failed" if gone else "completed",
+        )
+        return txn, existing is None
 
     @staticmethod
-    def _parse_ts(value: Any) -> Optional[datetime]:
-        if not value:
-            return None
-        try:
-            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        except ValueError:
-            return None
+    def _cancelled(eb_order: dict) -> bool:
+        return ((eb_order.get("cancelStatus") or {}).get("cancelState") or "").upper() == "CANCELED"
+
+    @staticmethod
+    def _restore_cancelled(db: Session, user_id: uuid.UUID, order_id: str) -> None:
+        """Put back what a cancelled order took, for listings whose stock Resqlo owns.
+
+        For the others eBay's own count says whether it is for sale again.
+        """
+        rows = db.query(InventoryStockLedger).filter(
+            InventoryStockLedger.user_id == user_id,
+            InventoryStockLedger.source_type == "ebay",
+            InventoryStockLedger.source_id == order_id,
+            InventoryStockLedger.event_type == "sale",
+            InventoryStockLedger.delta_quantity < 0,
+        ).all()
+        lock_items(db, user_id, [row.inventory_item_id for row in rows])
+        for row in rows:
+            ours = db.query(InventoryExternalLink.id).filter(
+                InventoryExternalLink.inventory_item_id == row.inventory_item_id,
+                InventoryExternalLink.provider == "ebay",
+                InventoryExternalLink.offer_id.isnot(None),
+            ).first()
+            if ours:
+                restore_stock(
+                    db, db.get(InventoryItem, row.inventory_item_id), -row.delta_quantity, event_type="refund",
+                    source_type="ebay", source_id=order_id, idempotency_key=f"{row.idempotency_key}:cancelled",
+                )
 
     def _apply_order_stock(
         self, db: Session, user_id: uuid.UUID, eb_order: dict, run: Optional[ProviderSyncRun] = None
@@ -636,20 +646,20 @@ class EbayService(ProviderAdapter):
         """Deduct Resqlo stock for each line of an eBay order, exactly once.
 
         Idempotent via the ledger key ``ebay:order:{orderId}:{lineItemId}``, so
-        re-syncs and notification replays never double-deduct. Skips cancelled
-        orders and orders placed before the item was linked (the imported
-        quantity already reflects those). Returns the number of lines deducted.
+        re-syncs and notification replays never double-deduct. Skips orders
+        placed before the item was linked (the imported quantity already
+        reflects those); a cancelled order gives back what it took. Returns the
+        number of lines deducted.
         """
-        from app.services.inventory import deduct_stock
-
         order_id = str(eb_order.get("orderId", ""))
         if not order_id:
             return 0
-        cancel_state = ((eb_order.get("cancelStatus") or {}).get("cancelState") or "").upper()
-        if cancel_state == "CANCELED":
+        if self._cancelled(eb_order):
+            self._restore_cancelled(db, user_id, order_id)
             return 0
-        created_at = self._parse_ts(eb_order.get("creationDate"))
+        created_at = shop_time(eb_order.get("creationDate"))
         deducted = 0
+        lines = []
         for line in eb_order.get("lineItems") or []:
             sku = str(line.get("sku") or "").strip()
             legacy_id = str(line.get("legacyItemId") or "").strip()
@@ -674,7 +684,6 @@ class EbayService(ProviderAdapter):
                     break
             if not link:
                 continue
-            sku = link.external_id
             if created_at and link.created_at and created_at < link.created_at:
                 continue
             item = (
@@ -684,9 +693,21 @@ class EbayService(ProviderAdapter):
             )
             if item is None:
                 continue
+            lines.append((item, link, line_id, qty))
+        lock_items(db, user_id, [item.id for item, *_ in lines])
+        for item, link, line_id, qty in lines:
             key = f"ebay:order:{order_id}:{line_id}"
+            db.flush()  # an earlier line may be the same listing
+            db.refresh(link, with_for_update=True)
             exists = db.query(InventoryStockLedger.id).filter(InventoryStockLedger.idempotency_key == key).first()
             if exists:
+                continue
+            if link.last_quantity is not None and link.last_quantity < qty:
+                # eBay's count dropped before its order reached us: this sale is already off our stock.
+                db.add(InventoryStockLedger(
+                    inventory_item_id=item.id, user_id=user_id, delta_quantity=0, quantity_after=item.quantity,
+                    event_type="sale", source_type="ebay", source_id=order_id, idempotency_key=key,
+                ))
                 continue
             try:
                 deduct_stock(db, item, qty, event_type="sale", source_type="ebay", source_id=order_id, idempotency_key=key)
@@ -695,11 +716,13 @@ class EbayService(ProviderAdapter):
                 logger.warning("eBay order %s oversells item %s", order_id, item.id)
                 self.record_issue(
                     db, user_id, issue_type="stock_drift", severity="error", run=run,
-                    inventory_item_id=item.id, external_id=sku,
+                    inventory_item_id=item.id, external_id=link.external_id,
                     details={"reason": "oversold", "ebay_order_id": order_id, "quantity": qty},
                 )
                 continue
             deducted += 1
+            if link.last_quantity is not None:
+                link.last_quantity -= qty  # eBay's next count is lower by this same sale
             if link.offer_id and link.listed_quantity is not None:
                 link.listed_quantity = max(link.listed_quantity - qty, 0)
                 if link.listed_quantity == 0:
@@ -708,6 +731,16 @@ class EbayService(ProviderAdapter):
         return deducted
 
     # ── Sync ────────────────────────────────────────────────────────────────────
+
+    def _bad_row(
+        self, db: Session, user_id: uuid.UUID, run: ProviderSyncRun, result: SyncResult, external_id: str, exc: Exception
+    ) -> None:
+        logger.error("eBay: error importing %s: %s", external_id, exc)
+        self.record_issue(
+            db, user_id, issue_type="import_error", severity="error", run=run,
+            external_id=external_id or None, details={"error": str(exc)[:500]},
+        )
+        result.errors_count += 1
 
     async def _do_sync(
         self, db: Session, user_id: uuid.UUID, run: ProviderSyncRun
@@ -723,16 +756,26 @@ class EbayService(ProviderAdapter):
         # Orders first: deduct stock for new sales before item quantities are
         # reconciled, so an eBay sale is never counted twice.
         # --- Orders / transactions ---
+        # Everything is read before anything is written, so a failed read changes nothing.
         eb_orders = await self._get_orders(access_token)
+        eb_items = await self._get_inventory_items(access_token)
+        seller_hub = await self._get_seller_hub_listings(access_token)
         new_orders: list[dict] = []
         for eb_order in eb_orders:
-            _, created = self._upsert_transaction(db, user_id, eb_order)
-            self._apply_order_stock(db, user_id, eb_order, run)
-            if created:
-                result.transactions_imported += 1
-                new_orders.append(eb_order)
-            else:
+            try:
+                with db.begin_nested():
+                    txn, created = self._upsert_transaction(db, user_id, eb_order)
+                    self._apply_order_stock(db, user_id, eb_order, run)
+            except Exception as exc:
+                self._bad_row(db, user_id, run, result, str(eb_order.get("orderId", "")), exc)
+                continue
+            if not created:
                 result.transactions_updated += 1
+            else:
+                result.transactions_imported += 1
+                if txn.status == "completed":
+                    new_orders.append(eb_order)
+            db.commit()  # let go of the items, or a checkout would wait for the whole sync
         db.commit()
         if new_orders:
             await notify_ebay_sales(db, user_id, new_orders)
@@ -742,11 +785,16 @@ class EbayService(ProviderAdapter):
         )
 
         # --- Inventory items ---
-        eb_items = await self._get_inventory_items(access_token)
         for eb_item in eb_items:
             sku = str(eb_item.get("sku", "")).strip()
             sell_price = await self._get_offer_price(access_token, sku) if sku else None
-            item, created = self._upsert_inventory_item(db, user_id, eb_item, sell_price)
+            try:
+                with db.begin_nested():
+                    item, created = self._upsert_inventory_item(db, user_id, eb_item, sell_price)
+            except Exception as exc:
+                self._bad_row(db, user_id, run, result, sku, exc)
+                continue
+            db.commit()
             if item is None:
                 self.record_issue(
                     db, user_id, issue_type="stale_link", severity="warning",
@@ -764,19 +812,26 @@ class EbayService(ProviderAdapter):
         db.commit()
 
         # --- Seller Hub listings (invisible to the Inventory API) ---
-        inventory_skus = {str(i.get("sku", "")).strip() for i in eb_items}
-        for listing in await self._get_seller_hub_listings(access_token):
-            if listing["sku"] and listing["sku"] in inventory_skus:
-                continue  # already synced through the Inventory API above
+        synced = {str(i.get("sku", "")).strip() for i in eb_items}
+        for listing in seller_hub:
             key = listing["sku"] or f"listing:{listing['item_id']}"
+            if key in synced:
+                continue  # through the Inventory API above, or another listing with the same SKU
+            synced.add(key)
             eb_item = {
                 "sku": key,
                 "product": {"title": listing["title"], "imageUrls": [listing["image"]] if listing["image"] else []},
                 "availability": {"shipToLocationAvailability": {"quantity": listing["quantity"]}},
             }
-            item, created = self._upsert_inventory_item(
-                db, user_id, eb_item, listing["price"], item_sku=listing["sku"],
-            )
+            try:
+                with db.begin_nested():
+                    item, created = self._upsert_inventory_item(
+                        db, user_id, eb_item, listing["price"], item_sku=listing["sku"],
+                    )
+            except Exception as exc:
+                self._bad_row(db, user_id, run, result, key, exc)
+                continue
+            db.commit()
             if item is None:
                 result.items_skipped += 1
                 continue

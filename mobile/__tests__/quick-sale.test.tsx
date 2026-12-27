@@ -17,7 +17,15 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
+const mockVisits = new Set<(next: (n: number) => number) => void>();
+const comeBack = () => act(async () => { mockVisits.forEach((again) => again((n) => n + 1)); });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => {
+    const { useEffect, useState } = require('react');
+    const [visit, setVisit] = useState(0);
+    useEffect(() => { mockVisits.add(setVisit); return () => { mockVisits.delete(setVisit); }; }, []);
+    useEffect(effect, [effect, visit]);
+  },
   useRouter: () => ({ replace: mockReplace, push: mockPush }),
   useLocalSearchParams: () => mockParams,
 }));
@@ -44,7 +52,7 @@ jest.mock('../services/api', () => ({
   getItem: jest.fn(),
   listCustomers: jest.fn(),
   createSaleOrder: jest.fn(),
-  refundTransaction: jest.fn(),
+  undoSaleOrder: jest.fn(),
   getMe: jest.fn(),
   updateProfile: jest.fn(),
   getLastSale: jest.fn(),
@@ -77,6 +85,11 @@ async function ready() {
   return screen;
 }
 
+/** Tap an item and let its last sale price load, like it does for a person. */
+async function pick(screen: Awaited<ReturnType<typeof ready>>, name = 'Jordan 1 Retro High') {
+  await act(async () => { fireEvent.press(screen.getByText(name)); });
+}
+
 describe('QuickSaleScreen (checkout)', () => {
   beforeEach(() => {
     replaceSession('seller');
@@ -104,23 +117,36 @@ describe('QuickSaleScreen (checkout)', () => {
   it('toggles Con Mode for instant checkout', async () => {
     const { isConMode, resetConModeForTests } = require('../services/conMode');
     resetConModeForTests();
+    const workMode = require('../services/workMode');
+    const real = workMode.useWorkMode;
+    const inMode = (id: string, chosen: boolean) => jest.spyOn(workMode, 'useWorkMode').mockImplementation(() => {
+      const now = real();
+      return { ...now, chosen, mode: { ...now.mode, id } };
+    });
+    for (const [id, chosen, shown] of [['store', true, false], ['reseller', true, true], ['everyday', false, true]] as const) {
+      const spy = inMode(id, chosen);
+      const each = render(<QuickSaleScreen />);
+      expect(!!each.queryByTestId('con-mode-toggle')).toBe(shown);
+      each.unmount();
+      spy.mockRestore();
+    }
+    require('../services/conMode').setConMode(true);
     const screen = render(<QuickSaleScreen />);
-    await waitFor(() => expect(screen.getByText('Con Mode off')).toBeTruthy());
+    expect(await screen.findByText('Con Mode on')).toBeTruthy();
     fireEvent.press(screen.getByTestId('con-mode-toggle'));
-    expect(screen.getByText('Con Mode on')).toBeTruthy();
-    expect(isConMode()).toBe(true);
+    expect(isConMode()).toBe(false);
     resetConModeForTests();
   });
 
   it('logs the whole cart as ONE order and shows a shareable receipt', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
-    fireEvent.press(screen.getByText('Sony WH-1000XM5'));
+    await pick(screen);
+    await pick(screen, 'Sony WH-1000XM5');
     fireEvent.press(screen.getByLabelText('Remove Sony WH-1000XM5'));
     fireEvent.press(screen.getByLabelText('Add Sony WH-1000XM5'));
     await waitFor(() => expect(screen.getByText(/Cart · 2 items/)).toBeTruthy());
 
-    fireEvent.press(screen.getByText(/Log Sale/));
+    await act(async () => { fireEvent.press(screen.getByText(/Log Sale/)); }); // the sale, then the new stock counts
     await waitFor(() => expect(apiMock.createSaleOrder).toHaveBeenCalledTimes(1));
     expect(apiMock.createSaleOrder).toHaveBeenCalledWith({
       lines: [
@@ -140,13 +166,13 @@ describe('QuickSaleScreen (checkout)', () => {
     expect(message).toContain('Total  $550.00');
     expect(message).toContain('Paid Cash  $550.00');
 
-    fireEvent.press(screen.getByText('Done'));
+    await act(async () => { fireEvent.press(screen.getByText('Done')); });
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/dashboard');
   });
 
   it('pre-fills the fee from where it sold, and keeps a typed fee', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText('eBay'));
     await waitFor(() => expect(screen.getByLabelText('Fee amount').props.value).toBe('46.64'));
     fireEvent.changeText(screen.getByLabelText('Fee amount'), '40');
@@ -158,7 +184,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('starts a new sale from the receipt', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText(/Log Sale/));
     await screen.findByText('Sale complete');
     fireEvent.press(screen.getByText('New sale'));
@@ -170,7 +196,7 @@ describe('QuickSaleScreen (checkout)', () => {
     (apiMock.getMe as jest.Mock).mockResolvedValue({ business_name: null, sales_tax_rate: '6' });
     (apiMock.listCustomers as jest.Mock).mockResolvedValue([{ id: 'buyer-1', name: 'Test Buyer' }]);
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText('Pick customer'));
     fireEvent.press(await screen.findByLabelText('Pick Test Buyer'));
     fireEvent.changeText(screen.getByLabelText('Sales tax rate'), '9');
@@ -193,7 +219,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('adjusts line quantity and applies card + fee', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByLabelText('Increase Jordan 1 Retro High'));
     fireEvent.press(screen.getByLabelText('Increase Jordan 1 Retro High'));
     fireEvent.press(screen.getByLabelText('Decrease Jordan 1 Retro High'));
@@ -209,7 +235,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('offers the other methods as chips', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText('PayPal'));
     fireEvent.press(screen.getByText(/Log Sale/));
     await waitFor(() => expect(apiMock.createSaleOrder).toHaveBeenCalledWith(expect.objectContaining({ method: 'paypal' })));
@@ -217,7 +243,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('lets the seller haggle the price per line', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.changeText(screen.getByLabelText('Sale price for Jordan 1 Retro High'), '300');
     expect(screen.getByText(/Log Sale · \$300\.00/)).toBeTruthy();
     fireEvent.press(screen.getByText(/Log Sale/));
@@ -230,7 +256,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('haggles with one tap: -$5, -$10, -10%, back to list', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     const price = () => screen.getByLabelText('Sale price for Jordan 1 Retro High').props.value;
     fireEvent.press(screen.getByLabelText('-$10 on Jordan 1 Retro High'));
     expect(price()).toBe('330.00');
@@ -244,13 +270,13 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('undoes a cash sale right after it is logged', async () => {
     (apiMock.createSaleOrder as jest.Mock).mockResolvedValue({ ...ORDER, transactions: [{ id: 't1' }] });
-    (apiMock.refundTransaction as jest.Mock).mockRejectedValueOnce(new Error('server busy')).mockResolvedValue({});
+    (apiMock.undoSaleOrder as jest.Mock).mockRejectedValueOnce(new Error('server busy')).mockResolvedValue({});
     const pressConfirm = () => {
       const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
       return buttons.find((b: { text: string }) => b.text === 'Undo sale').onPress();
     };
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText(/Log Sale/));
     await screen.findByText('Sale complete');
 
@@ -260,32 +286,32 @@ describe('QuickSaleScreen (checkout)', () => {
 
     fireEvent.press(screen.getByTestId('undo-sale'));
     await act(async () => { await pressConfirm(); });
-    expect(apiMock.refundTransaction).toHaveBeenLastCalledWith('t1', 'Undone at checkout');
+    expect(apiMock.undoSaleOrder).toHaveBeenLastCalledWith(ORDER.order_id);
     expect(Alert.alert).toHaveBeenLastCalledWith('Sale undone', 'Items are back in stock.');
     await waitFor(() => expect(screen.queryByText('Sale complete')).toBeNull());
   });
 
-  it('stops a multi-line undo when the active account changes', async () => {
-    let finishFirst!: (value: object) => void;
+  it('says nothing about an undo that finishes after the account changed', async () => {
+    let finish!: (value: object) => void;
     (apiMock.createSaleOrder as jest.Mock).mockResolvedValue({ ...ORDER, transactions: [{ id: 'a1' }, { id: 'a2' }] });
-    (apiMock.refundTransaction as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }));
+    (apiMock.undoSaleOrder as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
-    fireEvent.press(screen.getByText(/Log Sale/));
+    await pick(screen);
+    await act(async () => { fireEvent.press(screen.getByText(/Log Sale/)); }); // the sale, then the new stock counts
     await screen.findByText('Sale complete');
     fireEvent.press(screen.getByTestId('undo-sale'));
     const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
-    const undo = buttons.find((button: { text: string }) => button.text === 'Undo sale').onPress();
-    expect(apiMock.refundTransaction).toHaveBeenCalledWith('a1', 'Undone at checkout');
-    replaceSession('other-seller');
-    await act(async () => { finishFirst({}); await undo; });
-    expect(apiMock.refundTransaction).toHaveBeenCalledTimes(1);
+    let undo!: Promise<void>;
+    await act(async () => { undo = buttons.find((button: { text: string }) => button.text === 'Undo sale').onPress(); });
+    act(() => replaceSession('other-seller'));
+    await act(async () => { finish({}); await undo; });
+    expect(apiMock.undoSaleOrder).toHaveBeenCalledTimes(1);
     expect(Alert.alert).not.toHaveBeenCalledWith('Sale undone', expect.any(String));
   });
 
   it('applies a dollar or percent discount and validates it', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.changeText(screen.getByLabelText('Discount'), '400');
     expect(screen.getByText("The discount can't be more than the subtotal.")).toBeTruthy();
     fireEvent.press(screen.getByText(/Log Sale/));
@@ -310,7 +336,7 @@ describe('QuickSaleScreen (checkout)', () => {
   it('charges sales tax from the seller default and can save a new default', async () => {
     (apiMock.getMe as jest.Mock).mockResolvedValue({ business_name: null, sales_tax_rate: '6.625' });
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     await waitFor(() => expect(screen.getByText(/Log Sale · \$362\.53/)).toBeTruthy());
     expect(screen.getByText('Tax (6.625%)')).toBeTruthy();
 
@@ -326,7 +352,7 @@ describe('QuickSaleScreen (checkout)', () => {
   it('reports a failed default-tax save and can turn tax off per sale', async () => {
     (apiMock.updateProfile as jest.Mock).mockRejectedValueOnce(new Error('offline'));
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByLabelText('Charge sales tax'));
     fireEvent.changeText(screen.getByLabelText('Sales tax rate'), '5');
     expect(screen.getByText(/Log Sale · \$357\.00/)).toBeTruthy();
@@ -341,7 +367,7 @@ describe('QuickSaleScreen (checkout)', () => {
       unit_price: '310.00', sold_at: new Date(Date.now() - 12 * 86_400_000).toISOString(), quantity: 1, match: 'same_sku',
     });
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     await screen.findByTestId('last-sold');
     expect(screen.getByText(/12d ago \(same product\)/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('last-sold'));
@@ -351,7 +377,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('cash + card: typing the cash fills the card with the rest', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByLabelText('Split payment'));
     expect(screen.getByLabelText('Payment 1 amount').props.value).toBe('');
     expect(screen.getByLabelText('Payment 2 amount').props.value).toBe('340.00');
@@ -375,7 +401,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('adds and removes split rows and flags overpayment', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByLabelText('Split payment'));
     fireEvent.changeText(screen.getByLabelText('Payment 1 amount'), '300');
     fireEvent.changeText(screen.getByLabelText('Payment 2 amount'), '20');
@@ -457,7 +483,9 @@ describe('QuickSaleScreen (checkout)', () => {
     const screen = await ready();
     fireEvent.press(screen.getByLabelText('Scan barcode to add'));
     await waitFor(() => expect(mockOnScan).toBeDefined());
-    await act(async () => mockOnScan!({ data: '12345678905' })); // EAN/UPC leading zero
+    // Asked in full every time: the items on screen are one page, another could own the same code.
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: '12345678905', matched_by: 'upc', rule_name: null, item: ITEM });
+    await act(async () => mockOnScan!({ data: '12345678905' }));
     expect(screen.getByText(/Cart · 1 item/)).toBeTruthy();
 
     // The scanner stays open; the same box read twice in a row is added once.
@@ -479,13 +507,14 @@ describe('QuickSaleScreen (checkout)', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('matches store SKU stickers locally and routes unknown codes to add or rules', async () => {
+  it('adds what the server says a code is, and routes unknown codes to add or rules', async () => {
     const screen = await ready();
     fireEvent.press(screen.getByLabelText('Scan barcode to add'));
     await waitFor(() => expect(mockOnScan).toBeDefined());
+    // This item is on screen with that SKU, but the code belongs to the other one.
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: 'sony-1', matched_by: 'linked', rule_name: null, item: ITEM });
     await act(async () => mockOnScan!({ data: 'sony-1' }));
-    expect(screen.getByLabelText('Remove Sony WH-1000XM5 from cart')).toBeTruthy();
-    expect(apiMock.resolveBarcode).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Remove Jordan 1 Retro High from cart')).toBeTruthy();
 
     await act(async () => mockOnScan!({ data: 'TAG-1' }));
     fireEvent.press(await screen.findByText('Add as new item'));
@@ -500,6 +529,57 @@ describe('QuickSaleScreen (checkout)', () => {
     await act(async () => mockOnScan!({ data: 'TAG-3' }));
     fireEvent.press(await screen.findByText('Skip'));
     expect(screen.queryByTestId('unknown-barcode-sheet')).toBeNull();
+  });
+
+  it('a size label adds that exact size, never a guess, and stops at what is in stock', async () => {
+    const screen = await ready();
+    fireEvent.press(screen.getByLabelText('Scan barcode to add'));
+    // The style code alone matches a loaded item with sizes: the server decides, and asks.
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: 'DD1391-10.5', matched_by: 'linked', rule_name: null, item: SIZED, size: '10.5' });
+    await act(async () => mockOnScan!({ data: 'DD1391-10.5' }));
+    expect(apiMock.resolveBarcode).toHaveBeenCalledWith('DD1391-10.5');
+    expect(screen.getByText('Added Dunk Low Panda · Size 10.5')).toBeTruthy();
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: 'DD1391-10.5', matched_by: 'linked', rule_name: null, item: SIZED, size: '10.5' });
+    await act(async () => mockOnScan!({ data: 'dd1391-10.5 ' }));
+    expect(screen.getByText('Added Dunk Low Panda · Size 10.5 · 2 in cart')).toBeTruthy();
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: 'DD1391-10.5', matched_by: 'linked', rule_name: null, item: SIZED, size: '10.5' });
+    await act(async () => mockOnScan!({ data: 'DD1391-10.5' }));
+    expect(screen.getByText('You only have 2 of size 10.5, already in the cart')).toBeTruthy();
+    (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: 'DD1391-12', matched_by: 'linked', rule_name: null, item: SIZED, size: '12' });
+    await act(async () => mockOnScan!({ data: 'DD1391-12' }));
+    expect(screen.getByText('Size 12 is sold out: Dunk Low Panda')).toBeTruthy();
+    (apiMock.createSaleOrder as jest.Mock).mockResolvedValueOnce(ORDER);
+    await act(async () => { fireEvent.press(screen.getByText(/Log Sale/)); });
+    expect((apiMock.createSaleOrder as jest.Mock).mock.calls[0][0].lines).toEqual([
+      { item_id: 'item-3', quantity: 2, unit_price: '120.00', size: '10.5' },
+    ]);
+  });
+
+  it('scanning single stickers sells those exact ones, each once', async () => {
+    const screen = await ready();
+    fireEvent.press(screen.getByLabelText('Scan barcode to add'));
+    const scan = async (unit: string, unit_problem: string | null = null) => {
+      (apiMock.resolveBarcode as jest.Mock).mockResolvedValueOnce({ code: unit, matched_by: 'unit', rule_name: null, item: SIZED, size: '10.5', unit, unit_problem });
+      await act(async () => mockOnScan!({ data: unit }));
+    };
+    await scan('RSN-000005', 'RSN-000005 was already sold on Dec 3.');
+    expect(screen.getByText('RSN-000005 was already sold on Dec 3.')).toBeTruthy();
+    await scan('RSN-000001');
+    await scan('RSN-000002');
+    await scan('rsn-000001'.toUpperCase());
+    expect(screen.getByText('RSN-000001 is already in the cart')).toBeTruthy();
+    (apiMock.createSaleOrder as jest.Mock).mockResolvedValueOnce(ORDER);
+    await act(async () => { fireEvent.press(screen.getByText(/Log Sale/)); });
+    expect((apiMock.createSaleOrder as jest.Mock).mock.calls[0][0].lines).toEqual([
+      { item_id: 'item-3', quantity: 2, unit_price: '120.00', size: '10.5', units: ['RSN-000001', 'RSN-000002'] },
+    ]);
+  });
+
+  it('opens with the exact size from a scan', async () => {
+    mockParams = { add: 'item-3', size: '10.5' };
+    (apiMock.getItem as jest.Mock).mockResolvedValue(SIZED);
+    const screen = await ready();
+    await waitFor(() => expect(screen.getByLabelText('Remove Dunk Low Panda from cart')).toBeTruthy());
   });
 
   it('finds scanned items on the server when not loaded, and survives lookup errors', async () => {
@@ -542,7 +622,7 @@ describe('QuickSaleScreen (checkout)', () => {
 
   it('rejects a fee larger than the sale', async () => {
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.changeText(screen.getByLabelText('Fee amount'), '999');
     fireEvent.press(screen.getByText(/Log Sale/));
     expect(Alert.alert).toHaveBeenLastCalledWith('Check the fee', "The fee can't be more than the sale total.");
@@ -552,7 +632,7 @@ describe('QuickSaleScreen (checkout)', () => {
   it('says when the order was saved offline', async () => {
     (apiMock.createSaleOrder as jest.Mock).mockResolvedValueOnce({ ...ORDER, pending: true });
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText(/Log Sale/));
     await screen.findByText('Sale saved offline');
   });
@@ -587,6 +667,25 @@ describe('QuickSaleScreen (checkout)', () => {
     fireEvent.press(screen.getByText('Clear search'));
     expect(await screen.findByText('Jordan 1 Retro High')).toBeTruthy();
     expect(screen.getByLabelText('Search sale inventory').props.value).toBe('');
+  });
+
+  it('shows prices changed on another page, in the list and the cart, but keeps a typed one', async () => {
+    (apiMock.getMe as jest.Mock).mockResolvedValue({ business_name: null, sales_tax_rate: '6' });
+    const screen = await ready();
+    await pick(screen);
+    await pick(screen, 'Sony WH-1000XM5');
+    fireEvent.changeText(screen.getByLabelText('Sale price for Sony WH-1000XM5'), '200');
+    const now = [{ ...ITEM, expected_sell_price: '400.00' }, { ...ITEM2, expected_sell_price: '250.00' }];
+    (apiMock.listItems as jest.Mock).mockResolvedValue({ items: now, pages: 1 });
+    (apiMock.getItem as jest.Mock).mockImplementation(async (id: string) => now.find((i) => i.id === id));
+    await comeBack();
+    await waitFor(() => expect(screen.getByLabelText('Sale price for Jordan 1 Retro High').props.value).toBe('400.00'));
+    expect(screen.getByLabelText('Sale price for Sony WH-1000XM5').props.value).toBe('200');
+    // No signal on the way back: the cart stays as it was.
+    (apiMock.getItem as jest.Mock).mockRejectedValue(new Error('offline'));
+    (apiMock.getMe as jest.Mock).mockRejectedValue(new Error('offline'));
+    await comeBack();
+    expect(screen.getByLabelText('Sale price for Jordan 1 Retro High').props.value).toBe('400.00');
   });
 
   it('loads later pages and retries a page without clearing earlier stock', async () => {
@@ -624,8 +723,8 @@ describe('QuickSaleScreen (checkout)', () => {
     const screen = render(<QuickSaleScreen />);
     await screen.findByText("Table's empty — add stock to start a sale.");
     expect(screen.queryByText('No sellable items match that search.')).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Add stock' }));
-    expect(mockPush).toHaveBeenCalledWith('/inventory/add');
+    fireEvent.press(screen.getByRole('button', { name: 'Add inventory' }));
+    expect(mockPush).toHaveBeenCalledWith('/inventory/scan');
   });
 
   it('shows a named loading state without empty-state actions while pending', async () => {
@@ -643,7 +742,7 @@ describe('QuickSaleScreen (checkout)', () => {
   it('reports transaction failures', async () => {
     (apiMock.createSaleOrder as jest.Mock).mockRejectedValueOnce(new Error('payment down'));
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText(/Log Sale/));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Sale failed', 'payment down'));
   });
@@ -653,7 +752,7 @@ describe('QuickSaleScreen (checkout)', () => {
       .mockRejectedValueOnce(new Error('response lost'))
       .mockRejectedValueOnce(new Error('try again'));
     const screen = await ready();
-    fireEvent.press(screen.getByText('Jordan 1 Retro High'));
+    await pick(screen);
     fireEvent.press(screen.getByText(/Log Sale/));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Sale failed', 'response lost'));
     fireEvent.press(screen.getByText(/Log Sale/));

@@ -432,7 +432,7 @@ class TestPush:
         assert _row_for(fake, item)[_col("quantity")] == "10"
         await google_sheets_service.pull(db, test_user.id)
         db.refresh(item)
-        assert item.quantity == 10  # sheet wins
+        assert item.quantity == 9  # the recount and the sale both happened
 
     async def test_new_item_via_api_is_appended(self, client, auth_headers, db, test_user, token, fake):
         await google_sheets_service.create_sheet(db, test_user.id)

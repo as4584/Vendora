@@ -542,7 +542,8 @@ class TestCSVRoundTrip:
         inventory = client.get("/api/v1/inventory?q=PHOTO-001", headers=auth_headers).json()
         assert inventory["total"] == 1
         assert inventory["items"][0]["photo_front_url"] == "https://cdn.example/front.jpg"
-        assert inventory["items"][0]["photo_back_url"] == "https://cdn.example/back.jpg"
+        item = client.get(f"/api/v1/inventory/{inventory['items'][0]['id']}", headers=auth_headers).json()
+        assert item["photo_back_url"] == "https://cdn.example/back.jpg"
 
     def test_helper_image_formula_columns_are_ignored_on_preview(self, client, auth_headers):
         """Spreadsheet helper formula columns remain export-only."""

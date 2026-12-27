@@ -28,6 +28,7 @@ from app.models.auth_session import AuthSession  # noqa: F401
 from app.models.scan_memory import ScanMemory  # noqa: F401
 from app.models.barcode import BarcodeRule, ItemBarcode  # noqa: F401
 from app.models.catalog import CatalogBarcode, CatalogProduct  # noqa: F401
+from app.models.estimate import BrandCatalog, ItemEstimate, KnownPhoto  # noqa: F401
 from app.models.locations import InventoryLocation, StockLevel, StockMovement  # noqa: F401
 from app.models.support import SupportRequest  # noqa: F401
 from app.models.customer import Customer  # noqa: F401
@@ -40,7 +41,8 @@ config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Migrations run as the server starts: by default this would silence every log after them.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

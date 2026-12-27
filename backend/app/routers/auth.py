@@ -243,7 +243,8 @@ def delete_account(
 ):
     """Permanently delete the account and user-owned data through DB cascades."""
     if not verify_password(payload.password, current_user.password_hash):
-        raise HTTPException(status_code=401, detail="Password is incorrect.")
+        # Not 401: the session is fine, and the app would sign the seller out.
+        raise HTTPException(status_code=403, detail="Password is incorrect.")
     cancel_user_subscriptions(db, current_user)
     revoke_third_party_access(db, current_user)
     db.delete(current_user)

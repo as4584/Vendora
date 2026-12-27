@@ -41,6 +41,14 @@ export async function writeAccountJSON(account: AccountContext, name: string, da
 // Serialize read-modify-write per owner's document, never hold a lock over
 // network I/O. A failed write must not poison the next transaction.
 const writes = new Map<string, Promise<unknown>>();
+
+/** Two browser tabs share one storage: without this the later write erases the other tab's sale. */
+function acrossTabs<R>(key: string, work: () => Promise<R>): Promise<R> {
+  const locks = typeof navigator === "undefined" ? undefined
+    : (navigator as { locks?: { request: (name: string, work: () => Promise<R>) => Promise<R> } }).locks;
+  return locks ? locks.request(key, work) : work();
+}
+
 export async function updateAccountJSON<T, R>(
   account: AccountContext,
   name: string,
@@ -49,12 +57,12 @@ export async function updateAccountJSON<T, R>(
 ): Promise<R> {
   const key = accountKey(account.ownerId, name);
   const previous = writes.get(key);
-  const next = (previous ?? Promise.resolve()).catch(() => undefined).then(async () => {
+  const next = (previous ?? Promise.resolve()).catch(() => undefined).then(() => acrossTabs(key, async () => {
     const state = await readAccountJSON(account, name, empty);
     const result = update(state);
     await writeAccountJSON(account, name, state);
     return result;
-  });
+  }));
   writes.set(key, next);
   try {
     return await next;
@@ -70,4 +78,10 @@ export function tempId(prefix = "local"): string {
 
 export function isTempId(id: string | null | undefined): boolean {
   return typeof id === "string" && id.startsWith("local_");
+}
+
+/** After the account is deleted: nothing about its shop or customers stays on this device. */
+export async function eraseAccountData(ownerId: string): Promise<void> {
+  const mine = (await AsyncStorage.getAllKeys()).filter(key => key.includes(encodeURIComponent(ownerId)) || key.includes(ownerId));
+  await Promise.all(mine.map(key => AsyncStorage.removeItem(key)));
 }

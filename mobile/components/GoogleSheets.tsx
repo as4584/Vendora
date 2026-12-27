@@ -136,11 +136,10 @@ export function GoogleSheetsSettingsCard() {
         {state === "linked" ? <Pill label="Syncing" tone="success" /> : null}
         {state === "unlinked" ? <Pill label="Connected" tone="info" /> : null}
         {state === "disconnected" ? <Pill label="Not connected" tone="neutral" /> : null}
-        {state === "unconfigured" ? <Pill label="Not configured" tone="warning" /> : null}
+        {state === "unconfigured" ? <Pill label="Coming soon" tone="neutral" /> : null}
       </View>
-      <Text style={styles.muted}>Keep inventory in a Google Sheet. The app reads and writes that sheet, so it stays the source of truth.</Text>
+      <Text style={styles.muted}>Keep inventory in a Google Sheet. Changes in the app and your sheet update each other.</Text>
       {state === "error" ? <Text style={styles.muted}>Google Sheets status is unavailable right now.</Text> : null}
-      {state === "unconfigured" ? <Text style={styles.muted}>Google Sheets sync is not set up on this server yet.</Text> : null}
       {state === "disconnected" ? (
         <Button label="Connect Google" onPress={connect} loading={busy === "connect"} size="sm" leadingIcon="logo-google" />
       ) : null}
@@ -246,7 +245,7 @@ export function GoogleSheetsPrompt({
   return (
     <View style={styles.prompt} testID="google-sheets-prompt">
       <Text style={styles.body}>{title}</Text>
-      <Text style={styles.hint}>Link a Google Sheet and Resqlo keeps it in sync both ways. The sheet stays the source of truth.</Text>
+      <Text style={styles.hint}>Link a Google Sheet and Resqlo keeps it in sync both ways. Your sheet stays your main list.</Text>
       <Button label={cta} onPress={open} variant="secondary" size="sm" leadingIcon="grid-outline" />
     </View>
   );

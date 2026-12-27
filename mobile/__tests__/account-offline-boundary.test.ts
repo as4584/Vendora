@@ -167,7 +167,16 @@ it("rejects a late failed A sale instead of falling through to B's outbox", asyn
   reply.reject(new TypeError("response lost"));
   await failure;
   await expect(offline.getSyncState()).resolves.toMatchObject({ pending: 0 });
-  await expect(AsyncStorage.getItem(journalKey)).resolves.toBeNull();
+  // It may have been recorded, so A's own next sign-in asks again with the same id. B never sees it.
+  const kept = JSON.parse((await AsyncStorage.getItem(accountKey("A", "offline:journal")))!);
+  expect(kept.outbox).toEqual([]);
+  const [request] = Object.keys(kept.unanswered);
+  fetchMock.mockClear();
+  fetchMock.mockResolvedValue(response({ order_id: "o1" }));
+  await login("A");
+  await offline.flushOutbox();
+  const sentAgain = fetchMock.mock.calls.filter(([url]: any) => String(url).endsWith("/transactions/order"));
+  expect(sentAgain.map(([, init]: any) => JSON.parse(init.body).client_request_id)).toEqual([request]);
 });
 
 it.each([200, 401])("a late refresh response (%s) cannot overwrite or sign out B", async (status) => {
@@ -277,6 +286,35 @@ it("keeps a scan correction appended during a send and cancels old-account downl
   rows.resolve([{ barcode: "87654321", match: "memory", fields: { name: "A only" }, times_seen: 1 }]);
   await failure;
   await expect(scan.resolveScan("87654321", { online: false })).resolves.toMatchObject({ match: null });
+});
+
+it("keeps estimates for offline notes edits but drops stale pricing and matches after a rename", async () => {
+  await login("A");
+  const lamp: api.InventoryItem = {
+    ...item, name: "Lamp", expected_sell_price: null,
+    estimate: {
+      low: "24", value: "28", high: "32", kind: "market", listing_count: 3,
+      checked_at: "2026-01-01T00:00:00Z",
+    },
+    estimate_options: [{ id: "lamp", title: "Table lamp", price: "28", image_url: null }],
+    estimate_hint: "Choose the lamp model",
+  };
+  await offline.cacheItemFromServer(lamp);
+  mockOnline = false;
+  await expect(api.updateItem(item.id, { name: "Lamp", notes: "Shelf 2" })).resolves.toMatchObject({
+    estimate: lamp.estimate, estimate_options: lamp.estimate_options, estimate_hint: lamp.estimate_hint,
+  });
+
+  const edited = await api.updateItem(item.id, { name: "Desk" });
+  const { items } = await api.listItems({ missingPrice: true, availableOnly: true });
+  expect(items).toHaveLength(1);
+  for (const desk of [items[0], edited]) {
+    expect(desk).toMatchObject({ name: "Desk", notes: "Shelf 2", _pending: true });
+    expect(desk.estimate ?? null).toBeNull();
+    expect(desk.estimate_options ?? null).toBeNull();
+    expect(desk.estimate_hint ?? null).toBeNull();
+  }
+  await expect(api.listItems({ needsMatch: true })).resolves.toMatchObject({ items: [] });
 });
 
 it("reports storage rejection and never shows a phantom receipt, invoice, or stock change", async () => {

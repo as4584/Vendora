@@ -35,7 +35,14 @@ systemctl stop vendora-compose.service
 ## Deploying a committed SHA
 
 The service builds from the working tree at `/mnt/c/Users/AlexS/Projects/Vendora`,
-so uncommitted edits in that folder end up in production. To deploy, check out
-the reviewed commit on `main` in that folder (`git status` must be clean), then
-run `systemctl restart vendora-compose.service` and verify
-`https://vendora.lexmakesit.com/api/v1/health`.
+so uncommitted edits in that folder end up in production. To deploy:
+
+1. Back up the database with `pg_dump`.
+2. Check out the reviewed commit on `main` in that folder (`git status` must be clean).
+3. Build the web app: `cd mobile && npm ci && npm run build:web`. Git does not hold
+   `mobile/dist-web`, so without this the new server runs with the old screens.
+4. Run `systemctl restart vendora-compose.service` and verify
+   `https://vendora.lexmakesit.com/api/v1/health`.
+5. First deploy of migration 044 only: it copies each photo, so check that free disk is at
+   least the size of the database, then make the small list photos with
+   `docker compose -f docker-compose.prod.yml exec backend python -m scripts.shrink_photos`.

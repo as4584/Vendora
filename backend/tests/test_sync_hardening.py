@@ -580,7 +580,7 @@ class TestSquarePaymentImport:
         db.refresh(txn1)
         assert txn1.gross_amount == Decimal("15.00")
 
-    def test_upsert_payment_canceled_maps_to_refunded(self, db, test_user):
+    def test_upsert_payment_canceled_is_no_income(self, db, test_user):
         svc = SquareService()
         run = ProviderSyncRun(
             provider="square", user_id=test_user.id, status="running", trigger_type="manual"
@@ -591,7 +591,7 @@ class TestSquarePaymentImport:
         payment = self._make_payment(status="CANCELED")
         txn, created = svc._upsert_payment(db, test_user.id, payment, run)
         db.commit()
-        assert txn.status == "refunded"
+        assert txn.status == "failed"
 
     def test_upsert_payment_missing_id_returns_none(self, db, test_user):
         svc = SquareService()

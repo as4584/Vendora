@@ -23,6 +23,8 @@ import asyncio
 import logging
 import re
 import secrets
+import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -37,7 +39,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.inventory import InventoryExternalLink, InventoryItem
+from app.models.inventory import InventoryExternalLink, InventoryItem, InventoryStockLedger
 from app.models.provider import ProviderSyncRun
 from app.models.provider_outbox import ProviderOutbox
 from app.models.stockx import StockxListing, StockxMarketCache, StockxToken
@@ -57,6 +59,13 @@ SCOPES = "offline_access openid"
 PROVIDER = "stockx"
 MARKET_TTL = timedelta(minutes=10)
 MAX_429_RETRIES = 3
+MAX_429_WAIT = 10.0  # told to wait longer than this: give up now, the caller retries later
+# StockX allows the whole app 1 request a second and 25,000 a day. Background
+# price lookups stop early so sellers' own asks and orders still go through.
+REQUEST_GAP = 1.0
+BACKGROUND_REQUESTS_A_DAY = 20_000
+LIMITED_PAUSE = 900.0
+CACHED_REPLIES = 1000
 OUTBOX_BACKOFF_BASE = timedelta(seconds=30)
 OPEN_LISTING_STATUSES = ("pending", "active")
 SKIP_ORDER_STATUSES = ("CANCELED", "CANCELLED", "RETURNED", "FAILED", "DECLINED")
@@ -94,7 +103,8 @@ def money(value: Any) -> Optional[Decimal]:
     if value is None or value == "":
         return None
     try:
-        return Decimal(str(value)).quantize(Decimal("0.01"))
+        amount = Decimal(str(value))
+        return amount.quantize(Decimal("0.01")) if amount.is_finite() else None
     except (InvalidOperation, ValueError):
         return None
 
@@ -169,6 +179,29 @@ class StockxService(ProviderAdapter):
     def __init__(self) -> None:
         self.transport: Optional[httpx.AsyncBaseTransport] = None
         self.sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+        # Shared by web requests and the background thread; one server process runs them all.
+        self.gap = REQUEST_GAP
+        self._lock = threading.Lock()
+        self._next_request = 0.0
+        self._today, self._requests_today = "", 0
+        self._limited_until = 0.0
+        self._replies: dict[tuple, Any] = {}
+
+    async def _take_turn(self) -> None:
+        """Wait for this app's next free second."""
+        with self._lock:
+            now, today = time.monotonic(), datetime.now(timezone.utc).date().isoformat()
+            turn = max(now, self._next_request)
+            self._next_request = turn + self.gap
+            self._requests_today = self._requests_today + 1 if today == self._today else 1
+            self._today = today
+        if turn > now:
+            await self.sleep(turn - now)
+
+    def has_room(self) -> bool:
+        """False while background work should leave StockX alone."""
+        spent = self._today == datetime.now(timezone.utc).date().isoformat() and self._requests_today >= BACKGROUND_REQUESTS_A_DAY
+        return not spent and time.monotonic() >= self._limited_until
 
     # settings are read live so tests (and hot config) can toggle them
     @property
@@ -253,8 +286,10 @@ class StockxService(ProviderAdapter):
             )
         if resp.status_code >= 400:
             # Log StockX's OAuth error code (never the request, which holds secrets).
+            error = None
             try:
                 err = resp.json()
+                error = err.get("error")
                 reason = f"{err.get('error')}: {str(err.get('error_description', ''))[:200]}"
             except Exception:
                 reason = resp.text[:200]
@@ -262,7 +297,9 @@ class StockxService(ProviderAdapter):
                 "StockX token request failed %s grant=%s reason=%s",
                 resp.status_code, data.get("grant_type"), reason,
             )
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail="StockX token request failed")
+            # Only a refused grant means the seller has to connect again; anything else passes.
+            refused = resp.status_code in (400, 401, 403) and error and error != "invalid_client"
+            raise HTTPException(401 if refused else 502, detail="StockX token request failed")
         payload = resp.json()
         payload["expires_at"] = datetime.now(timezone.utc) + timedelta(
             seconds=int(payload.get("expires_in", 43200))
@@ -275,6 +312,10 @@ class StockxService(ProviderAdapter):
         )
 
     async def refresh(self, db: Session, token: StockxToken) -> StockxToken:
+        if db.info.get("estimate_sweep"):
+            if token in db:  # On a 401, request() has already detached the token.
+                db.expunge(token)
+            db.rollback()
         try:
             payload = await self._token_request(
                 {
@@ -284,6 +325,12 @@ class StockxService(ProviderAdapter):
                 }
             )
         except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+            used = token.refresh_token
+            latest = db.query(StockxToken).filter(StockxToken.user_id == token.user_id).populate_existing().one_or_none()
+            if latest is not None and latest.refresh_token != used:
+                return latest  # another request refreshed it at the same moment
             raise HTTPException(
                 status.HTTP_401_UNAUTHORIZED, detail="StockX session expired, please reconnect."
             ) from exc
@@ -292,7 +339,7 @@ class StockxService(ProviderAdapter):
         if payload.get("refresh_token"):
             token.refresh_token = encrypt_token(payload["refresh_token"])
         db.add(token)
-        db.flush()
+        db.commit()  # the old refresh token may be dead: a later rollback must not bring it back
         return token
 
     # ── token CRUD ─────────────────────────────────────────────────────────────
@@ -308,6 +355,7 @@ class StockxService(ProviderAdapter):
         token.refresh_token = encrypt_token(payload.get("refresh_token") or "")
         token.expires_at = payload["expires_at"]
         token.scopes = payload.get("scope")
+        self._forget_replies(user_id)
         db.add(token)
         db.commit()
         db.refresh(token)
@@ -315,6 +363,7 @@ class StockxService(ProviderAdapter):
 
     def disconnect(self, db: Session, user_id: uuid.UUID) -> int:
         token = self.get_token(db, user_id)
+        self._forget_replies(user_id)
         if token:
             db.delete(token)
             db.commit()
@@ -356,39 +405,79 @@ class StockxService(ProviderAdapter):
                 "x-api-key": self.api_key,
                 "Accept": "application/json",
             }
+            if db.info.get("estimate_sweep") and db.in_transaction():
+                db.expunge(token)
+                db.rollback()
+            await self._take_turn()
             async with self._client(30) as client:
                 resp = await client.request(method, f"{API_BASE}{path}", headers=headers, params=params, json=json)
             if resp.status_code == 429 and attempt < MAX_429_RETRIES:
                 retry_after = resp.headers.get("Retry-After")
                 try:
-                    delay = min(float(retry_after), 60.0) if retry_after else 2.0 ** attempt
+                    delay = float(retry_after) if retry_after else 2.0 ** attempt
                 except ValueError:
                     delay = 2.0 ** attempt
-                attempt += 1
-                logger.warning("StockX rate limited; retry %d in %.1fs", attempt, delay)
-                await self.sleep(delay)
-                continue
+                if 0 <= delay <= MAX_429_WAIT:
+                    attempt += 1
+                    logger.warning("StockX rate limited; retry %d in %.1fs", attempt, delay)
+                    await self.sleep(delay)
+                    continue
             if resp.status_code == 401 and not refreshed:
                 refreshed = True
                 token = await self.refresh(db, token)
                 continue
+            if resp.status_code == 429:
+                self._limited_until = time.monotonic() + LIMITED_PAUSE
             if resp.status_code >= 400:
                 raise StockxAPIError(resp.status_code, _error_message(resp))
             if resp.status_code == 204 or not resp.content:
                 return {}
-            return resp.json()
+            try:
+                return resp.json()
+            except ValueError as exc:
+                raise StockxAPIError(502, "unreadable reply") from exc
+
+    async def _read(self, db: Session, user_id: uuid.UUID, path: str, params: dict, rows_of: Callable[[Any], Any]) -> list[dict]:
+        """Catalog rows, asked at most once a day per seller. A reply without a list is a failure, not "nothing"."""
+        key = (str(user_id), datetime.now(timezone.utc).date(), path, tuple(params.items()))
+        self.require_token(db, user_id)
+        rows = self._replies.get(key)
+        if rows is None:
+            rows = rows_of(await self.request(db, user_id, "GET", path, params=params))
+            if not isinstance(rows, list):
+                raise StockxAPIError(502, "unexpected reply")
+            rows = [row for row in rows if isinstance(row, dict)]
+            with self._lock:
+                while len(self._replies) >= CACHED_REPLIES:
+                    self._replies.pop(next(iter(self._replies)))
+                self._replies[key] = rows
+        return list(rows)
+
+    def _forget_replies(self, user_id: uuid.UUID) -> None:
+        with self._lock:
+            self._replies = {k: v for k, v in self._replies.items() if k[0] != str(user_id)}
 
     # ── catalog / match ────────────────────────────────────────────────────────
 
     async def search(self, db: Session, user_id: uuid.UUID, query: str) -> list[dict]:
-        data = await self.request(db, user_id, "GET", "/catalog/search", params={"query": query, "pageSize": 20})
-        return list((data or {}).get("products") or [])
+        rows = await self._read(db, user_id, "/catalog/search", {"query": query, "pageSize": 20},
+                                lambda data: data.get("products") if isinstance(data, dict) else None)
+        return [r for r in rows if isinstance(r.get("productId"), str) and isinstance(r.get("title"), str)]
 
     async def get_variants(self, db: Session, user_id: uuid.UUID, product_id: str) -> list[dict]:
         data = await self.request(db, user_id, "GET", f"/catalog/products/{product_id}/variants")
         if isinstance(data, dict):
             data = data.get("variants") or []
         return list(data or [])
+
+    async def get_product(self, db: Session, user_id: uuid.UUID, product_id: str) -> dict:
+        return dict(await self.request(db, user_id, "GET", f"/catalog/products/{product_id}") or {})
+
+    async def product_market(self, db: Session, user_id: uuid.UUID, product_id: str) -> list[dict]:
+        """Bids and asks for every size, in one request."""
+        rows = await self._read(db, user_id, f"/catalog/products/{product_id}/market-data", {"currencyCode": "USD"},
+                                lambda data: data)
+        return [parse_market(row) for row in rows]
 
     async def match_item(self, db: Session, user_id: uuid.UUID, item: InventoryItem) -> dict:
         """Search the catalog for an item; a style-code hit beats name ranking."""
@@ -482,9 +571,10 @@ class StockxService(ProviderAdapter):
                 params={"currencyCode": currency},
             )
         except StockxAPIError as exc:
-            if cached:  # serve stale rather than nothing (rate limits, outages)
+            if cached and exc.status_code != 404:  # serve stale rather than nothing (rate limits, outages)
                 return _market_out(cached, stale=True)
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"StockX market data unavailable: {exc.message}")
+            code = exc.status_code if exc.status_code in (404, 429) else status.HTTP_502_BAD_GATEWAY
+            raise HTTPException(code, detail=f"StockX market data unavailable: {exc.message}")
         fields = parse_market(data or {})
         if cached is None:
             cached = StockxMarketCache(product_id=product_id, variant_id=variant_id, currency_code=currency)
@@ -682,21 +772,30 @@ class StockxService(ProviderAdapter):
 
     def import_order(self, db: Session, user_id: uuid.UUID, order: dict, run: Optional[ProviderSyncRun] = None) -> str:
         """Import one StockX sale exactly once. Returns 'imported'|'existing'|'skipped'."""
-        from app.services.inventory import deduct_stock  # local: avoid import cycle
+        from app.services.inventory import deduct_stock, shop_time  # local: avoid import cycle
 
         order_number = str(order.get("orderNumber") or "")
-        if not order_number or str(order.get("status") or "").upper() in SKIP_ORDER_STATUSES:
+        if not order_number:
             return "skipped"
-        if (
-            db.query(Transaction.id)
+        order_status = str(order.get("status") or "").upper()
+        sold_at = shop_time(order.get("createdAt"))
+        existing = (
+            db.query(Transaction)
             .filter(
                 Transaction.user_id == user_id,
                 Transaction.source == PROVIDER,
                 Transaction.external_reference_id == order_number,
             )
             .first()
-        ):
+        )
+        if existing:
+            if order_status in SKIP_ORDER_STATUSES:
+                self._undo_order(db, existing, order_number, order_status)
+            elif sold_at:
+                existing.created_at = sold_at
             return "existing"
+        if order_status in SKIP_ORDER_STATUSES:
+            return "skipped"
         listing_id = str(order.get("listingId") or "")
         variant_id = str((order.get("variant") or {}).get("variantId") or "")
         listing = (
@@ -707,7 +806,9 @@ class StockxService(ProviderAdapter):
         )
         item: Optional[InventoryItem] = None
         size: Optional[str] = None
+        since: Optional[datetime] = None
         if listing:
+            since = listing.created_at
             item = db.get(InventoryItem, listing.inventory_item_id)
             size = listing.size
             listing.status = "sold"  # before deducting, so the sell-out hook skips it
@@ -723,6 +824,7 @@ class StockxService(ProviderAdapter):
                 .first()
             )
             if link:
+                since = link.created_at
                 item = db.get(InventoryItem, link.inventory_item_id)
                 size = link.variant_label
         if item is None or item.deleted_at is not None:
@@ -739,10 +841,12 @@ class StockxService(ProviderAdapter):
             user_id=user_id, item_id=item.id, method="other", status="completed",
             gross_amount=gross, fee_amount=fee, net_amount=gross - fee, quantity=1,
             external_reference_id=order_number, source=PROVIDER, variant_size=size or None,
-            notes=f"StockX order #{order_number}",
+            notes=f"StockX order #{order_number}", created_at=sold_at or datetime.now(timezone.utc),
         )
         db.add(txn)
         db.flush()
+        if sold_at and since and sold_at < _aware(since):
+            return "imported"  # sold before it was linked here: that pair was never in this count
         _deduct_size(item, size, 1)
         item.actual_sell_price = gross
         db.add(item)
@@ -759,6 +863,25 @@ class StockxService(ProviderAdapter):
                 details={"reason": "sold on StockX with no Resqlo stock"},
             )
         return "imported"
+
+    @staticmethod
+    def _undo_order(db: Session, txn: Transaction, order_number: str, order_status: str) -> None:
+        """A sale we imported fell through on StockX: it is no income any more."""
+        from app.services.inventory import _lock_fresh, refunded_in_app, restore_stock  # local: avoid import cycle
+
+        if txn.status == "failed" or refunded_in_app(db, txn):
+            return
+        txn.status = "failed"
+        key = f"stockx:order:{order_number}"
+        item = db.get(InventoryItem, txn.item_id) if txn.item_id else None
+        # Only a cancelled pair never left. A returned one is still on its way.
+        if item is None or not order_status.startswith("CANCEL") or not db.query(
+                InventoryStockLedger.id).filter_by(idempotency_key=key).first():
+            return
+        _lock_fresh(db, item)
+        _deduct_size(item, txn.variant_size, -1)
+        restore_stock(db, item, 1, event_type="refund", source_type=PROVIDER, source_id=order_number,
+                      idempotency_key=f"{key}:cancelled")
 
     async def _do_sync(self, db: Session, user_id: uuid.UUID, run: ProviderSyncRun) -> SyncResult:
         result = SyncResult(run_id=run.id)
@@ -789,16 +912,18 @@ def _deduct_size(item: InventoryItem, size: Optional[str], quantity: int) -> Non
     if not size:
         return
     attrs = dict(item.custom_attributes or {})
-    variants = attrs.get("variants")
-    if not isinstance(variants, list):
+    if not isinstance(attrs.get("variants"), list):
         return
-    wanted = normalize_size(size)
-    for variant in variants:
-        if isinstance(variant, dict) and normalize_size(variant.get("size")) == wanted:
-            variant["quantity"] = max(0, int(variant.get("quantity") or 0) - quantity)
-            item.custom_attributes = attrs
-            flag_modified(item, "custom_attributes")
-            return
+    attrs["variants"] = variants = [dict(v) if isinstance(v, dict) else v for v in attrs["variants"]]
+    rows = [v for v in variants if isinstance(v, dict)]
+    # 32x30 and 32x32 both read as 32: the loose match only counts when it can mean one size.
+    match = [v for v in rows if str(v.get("size") or "").strip().lower() == size.strip().lower()] or [
+        v for v in rows if normalize_size(v.get("size")) == normalize_size(size)]
+    if len(match) != 1:
+        return
+    match[0]["quantity"] = max(0, int(match[0].get("quantity") or 0) - quantity)
+    item.custom_attributes = attrs
+    flag_modified(item, "custom_attributes")
 
 
 def _error_message(resp: httpx.Response) -> str:

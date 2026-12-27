@@ -7,12 +7,14 @@ Link    one spreadsheet tab per user (GoogleSheetLink). Either created by Resqlo
         with the canonical export columns, or an existing sheet the token can
         open; its header row is mapped with the import alias logic.
 Pull    (every ~60s from the outbox sweep, and "Sync now") reads the tab and
-        applies it over the app — the SHEET WINS. Rows without an id become
-        new items and get their id written back; rows removed from the sheet
-        archive their item (opt-in) or are flagged for review.
+        applies the cells edited there over the app — the SHEET WINS, except
+        that a count changed on both sides gets both changes. Rows without an
+        id become new items and get their id written back; rows removed from
+        the sheet archive their item (opt-in) or are flagged for review.
 Push    every app-side change enqueues a ``google_sheets/push_row`` job in the
         shared provider outbox that rewrites only that item's changed cells.
         A push never overwrites a row the seller edited since the last sync.
+        A deleted item keeps its row, at quantity 0, so it can be restored.
 
 All writes use ``valueInputOption=RAW`` (Sheets never evaluates them) and
 ``safe_cell`` text, so Resqlo never writes a formula.
@@ -30,6 +32,7 @@ import logging
 import re
 import secrets
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Awaitable, Callable, Optional
@@ -39,6 +42,7 @@ import httpx
 import jwt
 from fastapi import HTTPException, status
 from jwt.exceptions import InvalidTokenError as JWTError
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -47,6 +51,8 @@ from app.models.inventory import InventoryItem, InventoryStockLedger
 from app.models.provider import ProviderSyncRun, ReconciliationIssue
 from app.models.provider_outbox import ProviderOutbox
 from app.security.token_encryption import decrypt_token, encrypt_token
+from app.services.barcode_rules import sized_rows
+from app.services.inventory import get_available_quantity, lock_items
 from app.services.oauth_return import RETURN_APP, RETURN_WEB
 from app.services.csv_export import INVENTORY_EXPORT_COLUMNS, safe_cell
 from app.services.spreadsheet_import import (
@@ -76,6 +82,10 @@ NATIVE_RETURN = "vendora://settings?integration=google_sheets&status={status}"
 NOT_CONFIGURED = "Google Sheets not configured"
 NOT_CONNECTED = "Google not connected"
 NOT_LINKED = "No Google Sheet linked"
+STILL_SYNCING = "Your sheet is still syncing. Try again in a minute."
+LOCK_SPACE = 39040  # first half of the per-seller advisory lock key
+LOCK_TRIES = 60  # half a second apart
+SENT = "_sent"  # in a snapshot: values being written to the sheet right now
 
 MONEY_FIELDS = ("buy_price", "expected_sell_price", "actual_sell_price")
 TEXT_FIELDS = (
@@ -171,7 +181,7 @@ def normalize_sheet(field: str, value: Any) -> Optional[str]:
     if field in MONEY_FIELDS:
         return parse_money(raw)[0] or ""
     if field == "quantity":
-        return str(parse_quantity(raw)[0]) if raw else "0"
+        return str(parse_quantity(raw)[0]) if raw else None  # an empty cell is not zero
     if field == "status":
         return parse_status(raw)[0] if raw else None
     if field == "name" and not raw:
@@ -227,6 +237,34 @@ def row_cells(item: InventoryItem, header_map: dict[str, int]) -> list[Any]:
 
 def values_hash(values: list[list[Any]]) -> str:
     return hashlib.sha256(json.dumps(values, default=str).encode()).hexdigest()
+
+
+def _row_uuid(value: str) -> Optional[uuid.UUID]:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        return None
+
+
+def _size(value: Any) -> str:
+    """How sizes compare, as in the file import: "US 10", "10.0" and "10" are one size."""
+    text = " ".join(str(value or "").lower().split())
+    return text.removeprefix("size ").removeprefix("us ").removesuffix(".0")
+
+
+def _snapshot(state: dict, key: str, sv: dict[str, str]) -> Optional[dict]:
+    """The row at the last sync. A write whose reply was lost still counts as ours, not the seller's edit."""
+    snap = state.get(key)
+    if not snap or SENT not in snap:
+        return snap
+    ours = {f: v for f, v in snap[SENT].items() if sv.get(f) == v}
+    return {**{f: v for f, v in snap.items() if f != SENT}, **ours}
+
+
+def _edits(sv: dict[str, str], snap: Optional[dict]) -> list[str]:
+    """The cells the seller changed. An empty cell we have never seen filled in was not emptied by anyone."""
+    known = snap or {}
+    return [f for f in sv if (sv[f] != known[f] if f in known else sv[f] != "")]
 
 
 def _is_blank(row: list[Any]) -> bool:
@@ -515,7 +553,7 @@ class GoogleSheetsService:
         self.require_token(db, user_id)
         spreadsheet_id = spreadsheet_id_from_url(url)
         if not spreadsheet_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="That is not a Google Sheets link.")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That is not a Google Sheets link.")
         try:
             meta = await self.request(
                 db, user_id, "GET", f"{SHEETS_API}/{spreadsheet_id}",
@@ -524,7 +562,7 @@ class GoogleSheetsService:
         except GoogleApiError as exc:
             if exc.status_code in (403, 404):
                 raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail=(
                         "Resqlo can't open that sheet. Google only lets Resqlo reach sheets it created "
                         "or that you picked with Resqlo. Create a Resqlo sheet instead, or import this "
@@ -555,7 +593,7 @@ class GoogleSheetsService:
         if "name" not in header_map and not header_map.get("sku") and not header_map.get("upc"):
             db.rollback()
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Couldn't find an item name column in the first row of that tab.",
             )
         link.header_map = await self._ensure_id_column(db, link, header, header_map)
@@ -570,10 +608,48 @@ class GoogleSheetsService:
         await self._write_cells(db, link, [{"range": a1(link.sheet_tab, f"{column_letter(col)}1"), "values": [[ID]]}])
         return {**header_map, ID: col}
 
+    @asynccontextmanager
+    async def _locked(self, db: Session, user_id: uuid.UUID, tries: int = LOCK_TRIES):
+        """One pull or push per seller at a time, or each adds the row the other is adding.
+
+        The lock lives on its own connection: the work commits along the way, which
+        hands its connection back to the pool. Waiting holds no connection.
+        """
+        key = (LOCK_SPACE, func.hashtext(str(user_id)))
+        while True:
+            conn = db.get_bind().engine.connect()
+            try:
+                acquired = conn.execute(select(func.pg_try_advisory_lock(*key))).scalar()
+                conn.commit()
+            except BaseException:
+                conn.invalidate()
+                conn.close()
+                raise
+            if acquired:
+                break
+            conn.close()
+            tries -= 1
+            if tries <= 0:
+                raise HTTPException(status.HTTP_409_CONFLICT, detail=STILL_SYNCING)
+            await self.sleep(0.5)
+        try:
+            yield
+        finally:
+            try:
+                conn.execute(select(func.pg_advisory_unlock(*key)))
+                conn.commit()
+            except BaseException:
+                conn.invalidate()  # closing the connection frees the lock too
+                raise
+            finally:
+                conn.close()
+
     # ── pull (sheet -> app; sheet wins) ────────────────────────────────────
 
     def _apply(self, db: Session, item: InventoryItem, values: dict[str, str]) -> None:
-        old_qty = int(item.quantity or 0)
+        if values.get("status") in ("sold", "shipped", "paid"):
+            values = {**values, "quantity": "0"}
+        old_qty, had = int(item.quantity or 0), get_available_quantity(item)
         for field, value in values.items():
             if field in MONEY_FIELDS:
                 setattr(item, field, Decimal(value) if value else None)
@@ -593,31 +669,71 @@ class GoogleSheetsService:
                 delta_quantity=new_qty - old_qty, quantity_after=new_qty,
                 event_type="sync", source_type=PROVIDER, source_id=str(item.id),
             ))
+        if item.id is not None and (new_qty != old_qty or had != get_available_quantity(item)):
             from app.services.outbox import enqueue_stock_change
 
             enqueue_stock_change(db, item, source_type=PROVIDER)
 
-    def _find_item(self, db: Session, user_id: uuid.UUID, row_id: str, values: dict, claimed: set) -> Optional[InventoryItem]:
+    def _lock_changed(self, db: Session, user_id: uuid.UUID, values: list[list[Any]], header_map: dict, state: dict) -> None:
+        """Lock every item this pull may touch, all at once and before any is changed."""
+        same, listed, codes = set(), set(), {"sku": set(), "upc": set()}
+        items = {str(i.id): i for i in db.query(InventoryItem).filter(
+            InventoryItem.user_id == user_id, InventoryItem.deleted_at.is_(None))}
+        for row in values[1:]:
+            sv, key = sheet_values(row, header_map), _text(row[header_map[ID]]) if header_map[ID] < len(row) else ""
+            listed.add(key)
+            if key not in items:
+                for f, found in codes.items():
+                    found.add(sv.get(f) or None)
+            elif (snap := _snapshot(state, key, sv)) and not _edits(sv, snap) and all(
+                    v == snap.get(f) for f, v in app_values(items[key], header_map).items()):
+                same.add(key)
+        lock_items(db, user_id, [i.id for key, i in items.items() if key not in same and (
+            key in state or key in listed or i.sku and i.sku in codes["sku"] or i.upc and i.upc in codes["upc"])])
+
+    def _find_item(self, db: Session, user_id: uuid.UUID, row_id: str, values: dict,
+                   claimed: set) -> tuple[Optional[InventoryItem], bool]:
+        """(the row's item, whether the row is only one size of an item kept with all its sizes).
+
+        Every size of a shoe often shares one SKU, so SKU or UPC only counts together with the size.
+        """
         base = db.query(InventoryItem).filter(InventoryItem.user_id == user_id, InventoryItem.deleted_at.is_(None))
-        if row_id:
-            try:
-                parsed = uuid.UUID(row_id)
-            except ValueError:
-                parsed = None
-            if parsed is not None and parsed not in claimed:
-                match = base.filter(InventoryItem.id == parsed).first()
-                if match:
-                    return match
-        for field in ("upc", "sku"):
-            if values.get(field):
-                match = base.filter(getattr(InventoryItem, field) == values[field]).first()
-                if match and match.id not in claimed:
-                    return match
-        return None
+        parsed = _row_uuid(row_id)
+        match = base.filter(InventoryItem.id == parsed).first() if parsed else None
+        if match:
+            return match, False
+        codes = [getattr(InventoryItem, f) == values[f] for f in ("upc", "sku") if values.get(f)]
+        if not codes:
+            return None, False
+        alike = base.filter(or_(*codes)).order_by(InventoryItem.created_at, InventoryItem.id).all()
+        alike.sort(key=lambda i: not (values.get("upc") and i.upc == values["upc"]))
+        free = [i for i in alike if i.id not in claimed]
+        size = _size(values.get("size"))
+        sizes = {i.id: {_size(s) for s, _ in sized_rows(i)} or {_size(i.size)} for i in alike}
+        for item in free:
+            if sizes[item.id] == {size}:
+                return item, False
+        if not size:
+            return (free[0] if free else None), False
+        if any(size in sizes[i.id] for i in alike if len(sizes[i.id]) > 1):
+            return None, True
+        # The only one with this SKU, and it never said its size: this row does.
+        return (free[0] if free and len(alike) == 1 and sizes[free[0].id] == {""} else None), False
 
     async def pull(self, db: Session, user_id: uuid.UUID, trigger: str = "manual") -> Optional[ProviderSyncRun]:
         """Apply the sheet over the app. Returns the sync run (None = nothing changed on a periodic run)."""
+        self.require_link(db, user_id)
+        try:
+            async with self._locked(db, user_id, tries=1 if trigger == "periodic" else LOCK_TRIES):
+                return await self._pull(db, user_id, trigger)
+        except HTTPException as exc:
+            if trigger == "periodic" and exc.detail == STILL_SYNCING:
+                return None  # the next sweep looks again
+            raise
+
+    async def _pull(self, db: Session, user_id: uuid.UUID, trigger: str) -> Optional[ProviderSyncRun]:
         link = self.require_link(db, user_id)
+        db.refresh(link)  # another sync may have finished while this one waited
         started = datetime.now(timezone.utc)
         try:
             values = await self._get_values(db, link)
@@ -649,7 +765,7 @@ class GoogleSheetsService:
         header = values[0] if values else []
         header_map = map_headers(header)
         if not header_map or ("name" not in header_map and "sku" not in header_map and "upc" not in header_map):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="The sheet's header row is missing.")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The sheet's header row is missing.")
         header_map = await self._ensure_id_column(db, link, header, header_map)
         state: dict[str, dict] = dict(link.row_state or {})
         new_hash = values_hash(values)
@@ -666,7 +782,14 @@ class GoogleSheetsService:
         writes: list[dict] = []
         seen: set[uuid.UUID] = set()
         created = updated = archived = flagged = errors = 0
+        fresh: list[tuple[InventoryItem, int]] = []
         conflicts: list[dict] = []
+        skipped: list[str] = []
+        listed = {parsed for r in values[1:] if id_col < len(r) and (parsed := _row_uuid(_text(r[id_col])))}
+        deleted = {row[0] for row in db.query(InventoryItem.id).filter(
+            InventoryItem.user_id == user_id, InventoryItem.deleted_at.isnot(None), InventoryItem.id.in_(listed))}
+        used_ids: set[uuid.UUID] = set()
+        self._lock_changed(db, user_id, values, header_map, state)
 
         for offset, row in enumerate(values[1:]):
             row_number = offset + 2
@@ -676,46 +799,64 @@ class GoogleSheetsService:
             row_id = _text(row[id_col]) if id_col < len(row) else ""
             if not sv.get("name") and not sv.get("sku") and not sv.get("upc"):
                 continue
-            item = self._find_item(db, user_id, row_id, sv, seen)
+            parsed_id = _row_uuid(row_id)
+            if parsed_id in deleted:
+                continue
+            if parsed_id in used_ids:
+                skipped.append(f"Row {row_number} repeats the id of a row above it. To add it as a new item, clear its id.")
+                continue
+            if parsed_id:
+                used_ids.add(parsed_id)
+            item, one_size = self._find_item(db, user_id, row_id, sv, seen | listed)
             if item is None:
                 if not apply_sheet:
+                    continue
+                if one_size:
+                    skipped.append(f"Row {row_number} is one size of an item you keep with all its sizes. "
+                                   "Change its sizes in Resqlo.")
                     continue
                 if not sv.get("name"):
                     errors += 1
                     continue
                 item = InventoryItem(user_id=user_id, source=PROVIDER, custom_attributes={}, quantity=1, status="in_stock")
                 self._apply(db, item, sv)
-                db.add(item)
-                db.flush()
-                created += 1
-                seen.add(item.id)
-                state[str(item.id)] = app_values(item, fields)
-                writes.append({"range": a1(link.sheet_tab, f"{column_letter(id_col)}{row_number}"), "values": [[str(item.id)]]})
+                fresh.append((item, row_number))
                 continue
             seen.add(item.id)
             if row_id != str(item.id):
                 writes.append({"range": a1(link.sheet_tab, f"{column_letter(id_col)}{row_number}"), "values": [[str(item.id)]]})
-            snap = state.get(str(item.id))
-            app = app_values(item, sv.keys())
-            sheet_changed = snap is None or any(sv[f] != snap.get(f) for f in sv)
-            app_changed = snap is not None and any(app[f] != snap.get(f) for f in sv)
-            if sheet_changed and apply_sheet:
-                diffs = {f: sv[f] for f in sv if sv[f] != app[f]}
+            key = str(item.id)
+            snap = _snapshot(state, key, sv)
+            app = app_values(item, fields)
+            edited = _edits(sv, snap)
+            if snap is None and row_id == key:
+                # Our own row, but we lost track of it (linked again): what was sold meanwhile stays sold.
+                edited = [f for f in edited if f not in ("quantity", "status")]
+            if snap is None and row_id == key and sv.get("quantity") not in (None, app.get("quantity")):
+                skipped.append(f"{item.name}: the sheet said {sv['quantity']}, Resqlo kept {app['quantity']}.")
+            if (edited or snap is None) and apply_sheet:
+                both = [f for f in edited if snap is not None and app[f] != snap.get(f)]
+                diffs = {f: sv[f] for f in edited if sv[f] != app[f]}
+                if "quantity" in both and "quantity" in diffs and snap.get("quantity"):
+                    # Sold here and recounted there: both changes happened. The same number in both is one sale.
+                    change = int(sv["quantity"]) - int(snap["quantity"])
+                    diffs["quantity"] = str(max(0, int(app["quantity"] or 0) + change))
                 if diffs:
-                    if app_changed:
-                        lost = {f: {"app": app[f], "sheet": sv[f]} for f in diffs if snap and app[f] != snap.get(f)}
-                        if lost:
-                            conflicts.append({"item_id": str(item.id), "name": item.name, "fields": lost})
+                    lost = {f: {"app": app[f], "sheet": sv[f]} for f in both if f in diffs and f != "quantity"}
+                    if lost:
+                        conflicts.append({"item_id": key, "name": item.name, "fields": lost})
                     self._apply(db, item, diffs)
                     db.add(item)
                     updated += 1
-                state[str(item.id)] = sv | {f: v for f, v in app_values(item, fields).items() if f not in sv}
-            elif app_changed or (sheet_changed and not apply_sheet):
+                now_app = app_values(item, header_map)
+                state[key] = now_app | sv
+                if any(now_app[f] != sv.get(f, "") for f in fields):
+                    enqueue_sheet_push(db, item, force=True)
+            elif edited or snap is None or any(app[f] != snap.get(f) for f in fields):
                 enqueue_sheet_push(db, item, force=True)
-                if snap is None:
-                    state[str(item.id)] = sv
+                state[key] = sv if snap is None else snap
             else:
-                state[str(item.id)] = snap
+                state[key] = snap
 
         # Rows removed from the sheet since the last sync.
         for item_id in list(state):
@@ -724,8 +865,8 @@ class GoogleSheetsService:
             except ValueError:
                 state.pop(item_id)
                 continue
-            if parsed in seen:
-                continue
+            if parsed in seen or parsed in deleted:
+                continue  # a deleted item's snapshot is what lets a restore pick up where it left off
             item = db.query(InventoryItem).filter(InventoryItem.id == parsed, InventoryItem.user_id == user_id).first()
             if item is None or item.deleted_at is not None or item.status == "archived":
                 state.pop(item_id)
@@ -748,19 +889,61 @@ class GoogleSheetsService:
                 flagged += 1
 
         # App items the sheet has never seen (e.g. added while a push was failing).
+        db.flush()
         append_items = [i for i in self._active_items(db, user_id) if str(i.id) not in state and i.id not in seen]
+        rows = [row_cells(i, header_map) for i in append_items]
+        issues = [ReconciliationIssue(
+            provider=PROVIDER, user_id=user_id, inventory_item_id=uuid.UUID(conflict["item_id"]),
+            external_id=conflict["item_id"], issue_type="unknown", severity="info",
+            details={"kind": "sheet_wins_conflict", "message": f"Sheet values replaced app edits on {conflict['name']}",
+                     "fields": conflict["fields"]},
+        ) for conflict in conflicts]
+        db.add_all(issues)
+        appended = {str(i.id): app_values(i, fields) for i in append_items}
+        # Saved before we talk to Google again: a checkout must never wait for Google.
+        link.header_map = header_map
+        link.row_state = dict(state)
+        if writes or fresh or append_items:
+            link.last_values_hash = None
+        db.commit()
+        # A new row gets its id in the sheet first. If we stop halfway, the next sync adds it then.
+        for item, row_number in fresh:
+            item.id = uuid.uuid4()
+            writes.append({"range": a1(link.sheet_tab, f"{column_letter(id_col)}{row_number}"), "values": [[str(item.id)]]})
+        touched = bool(writes or append_items)
+        if writes:
+            # Rows can move while we work. Only those still in place get their id; the next sync does the rest.
+            again = await self._get_values(db, link)
+
+            def seen_in(rows: list[list[Any]], row_number: int) -> tuple:
+                row = rows[row_number - 1] if row_number <= len(rows) else []
+                return sheet_values(row, header_map), _text(row[id_col]) if id_col < len(row) else ""
+
+            def in_place(row_number: int) -> bool:
+                return seen_in(values, row_number) == seen_in(again, row_number)
+
+            fresh = [(item, n) for item, n in fresh if in_place(n)]
+            writes = [w for w in writes if in_place(int(re.search(r"(\d+)$", w["range"])[1]))]
         if writes:
             await self._write_cells(db, link, writes)
         if append_items:
-            await self._append_rows(db, link, [row_cells(i, header_map) for i in append_items])
-            for item in append_items:
-                state[str(item.id)] = app_values(item, fields)
+            await self._append_rows(db, link, rows)
+            state |= appended
+        for item, _ in fresh:
+            db.add(item)
+        db.flush()
+        for item, row_number in fresh:
+            sv, now_app = sheet_values(values[row_number - 1], header_map), app_values(item, fields)
+            state[str(item.id)] = now_app | sv
+            if any(now_app[f] != sv.get(f, "") for f in fields):
+                enqueue_sheet_push(db, item, force=True)
+        created = len(fresh)
 
         now = datetime.now(timezone.utc)
         link.header_map = header_map
         link.row_state = state
         # Our own writes change the sheet; re-read next time instead of trusting this hash.
-        link.last_values_hash = None if (writes or append_items) else new_hash
+        link.last_values_hash = None if touched else new_hash
         link.last_synced_at = now
         link.last_error = None
         db.add(link)
@@ -772,23 +955,18 @@ class GoogleSheetsService:
         run = ProviderSyncRun(
             provider=PROVIDER, user_id=user_id, account_id=link.spreadsheet_id, started_at=started, completed_at=now,
             status="partial" if errors else "completed", items_imported=created, items_updated=updated,
-            items_skipped=errors, errors_count=errors,
+            items_skipped=errors + len(skipped), errors_count=errors,
             trigger_type="scheduled" if trigger == "periodic" else trigger,
             metadata_={
                 "trigger": trigger, "archived": archived, "flagged_missing": flagged,
                 "appended": len(append_items), "conflicts": conflicts,
-                "note": _conflict_note(conflicts),
+                "note": " ".join(n for n in (_conflict_note(conflicts), *skipped[:10]) if n) or None,
             },
         )
         db.add(run)
         db.flush()
-        for conflict in conflicts:
-            db.add(ReconciliationIssue(
-                provider=PROVIDER, user_id=user_id, inventory_item_id=uuid.UUID(conflict["item_id"]),
-                sync_run_id=run.id, external_id=conflict["item_id"], issue_type="unknown", severity="info",
-                details={"kind": "sheet_wins_conflict", "message": f"Sheet values replaced app edits on {conflict['name']}",
-                         "fields": conflict["fields"]},
-            ))
+        for issue in issues:
+            issue.sync_run_id = run.id
         db.commit()
         return run
 
@@ -802,13 +980,21 @@ class GoogleSheetsService:
     # ── push (app -> sheet, one row) ───────────────────────────────────────
 
     async def push_row(self, db: Session, job: ProviderOutbox) -> str:
-        link = self.get_link(db, job.user_id)
+        user_id, item_id = job.user_id, job.inventory_item_id
+        if self.get_link(db, user_id) is None:
+            return "no_link"
+        async with self._locked(db, user_id):
+            return await self._push_row(db, user_id, item_id)
+
+    async def _push_row(self, db: Session, user_id: uuid.UUID, item_id: uuid.UUID) -> str:
+        link = self.get_link(db, user_id)
         if link is None:
             return "no_link"
+        db.refresh(link)  # another sync may have finished while this one waited
         item = db.query(InventoryItem).filter(
-            InventoryItem.id == job.inventory_item_id, InventoryItem.user_id == job.user_id
-        ).first()
-        if item is None or item.deleted_at is not None:
+            InventoryItem.id == item_id, InventoryItem.user_id == user_id
+        ).populate_existing().first()
+        if item is None:
             return "item_deleted"
         values = await self._get_values(db, link)
         header = values[0] if values else []
@@ -816,39 +1002,50 @@ class GoogleSheetsService:
         if ID not in header_map:
             header_map = await self._ensure_id_column(db, link, header, header_map)
         id_col = header_map[ID]
-        fields = [f for f in header_map if f != ID]
         state = dict(link.row_state or {})
         key = str(item.id)
+        deleted = item.deleted_at is not None
+        # Kept from here on: the commit below reloads the item, and a sale may land meanwhile.
+        app = {f: "0" for f in header_map if f == "quantity"} if deleted else app_values(item, header_map)
         row_number, row = next(
             ((n + 2, r) for n, r in enumerate(values[1:]) if id_col < len(r) and _text(r[id_col]) == key),
             (None, None),
         )
         if row is None:
+            if deleted:
+                state.pop(key, None)  # restored later, it gets a new row
+                link.row_state = state
+                db.commit()
+                return "item_deleted"
             if key in state and link.source_of_truth:
                 return "row_deleted_in_sheet"  # sheet wins: the next pull archives or flags it
             if item.status == "archived":
                 return "archived"
             await self._append_rows(db, link, [row_cells(item, header_map)])
+            state[key] = app
             outcome = "appended"
         else:
             sv = sheet_values(row, header_map)
-            snap = state.get(key)
-            if link.source_of_truth and snap is not None and any(sv[f] != snap.get(f) for f in sv):
+            snap = _snapshot(state, key, sv)
+            if not deleted and link.source_of_truth and snap is not None and _edits(sv, snap):
                 return "sheet_changed"  # sheet wins: the next pull applies the sheet
-            app = app_values(item, fields)
+            changed = [f for f in app if app[f] != sv.get(f)]
             data = [
                 {"range": a1(link.sheet_tab, f"{column_letter(header_map[f])}{row_number}"),
-                 "values": [[cell_value(item, f)]]}
-                for f in fields if app[f] != sv.get(f)
+                 "values": [[0 if deleted else cell_value(item, f)]]}
+                for f in changed
             ]
+            if data and snap is not None:
+                link.row_state = {**state, key: {**snap, SENT: {f: app[f] for f in changed}}}
+                db.commit()
             await self._write_cells(db, link, data)
-            outcome = f"updated:{len(data)}"
-        state[key] = app_values(item, fields)
+            state[key] = {**(snap or sv), **app}
+            outcome = "item_deleted" if deleted else f"updated:{len(data)}"
         link.row_state = state
         link.header_map = header_map
         link.last_values_hash = None
         db.add(link)
-        db.flush()
+        db.commit()  # before the lock is let go, so the next sync sees it
         return outcome
 
 
@@ -868,11 +1065,12 @@ def enqueue_sheet_push(db: Session, item: InventoryItem, *, source_type: Optiona
         return None
     if db.query(GoogleSheetLink.id).filter(GoogleSheetLink.user_id == item.user_id).first() is None:
         return None
+    db.flush()  # the item before its job, like every sale: the other way round two of them get stuck
     now = datetime.now(timezone.utc)
     existing = db.query(ProviderOutbox).filter(
         ProviderOutbox.provider == PROVIDER, ProviderOutbox.action == PUSH_ROW,
         ProviderOutbox.inventory_item_id == item.id, ProviderOutbox.status == "pending",
-    ).first()
+    ).with_for_update().populate_existing().first()  # a job being taken right now read the old stock
     if existing:
         existing.next_attempt_at = now
         db.add(existing)

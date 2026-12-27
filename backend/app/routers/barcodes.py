@@ -13,7 +13,7 @@ from app.models.barcode import BarcodeRule, ItemBarcode
 from app.models.inventory import InventoryItem
 from app.models.user import User
 from app.schemas.inventory import ItemResponse
-from app.services import barcode_rules
+from app.services import barcode_rules, units
 from app.services.barcode_rules import MAX_SCAN_LENGTH
 
 router = APIRouter(tags=["barcodes"])
@@ -27,6 +27,9 @@ class ResolveResponse(BaseModel):
     matched_by: Optional[str]
     rule_name: Optional[str]
     item: Optional[ItemResponse]
+    size: Optional[str] = None  # the exact size the label is for
+    unit: Optional[str] = None  # the single unit's number, when its own sticker was scanned
+    unit_problem: Optional[str] = None  # why that unit can't be sold, like when it was sold
 
 
 @router.get("/scan/resolve", response_model=ResolveResponse)
@@ -42,6 +45,9 @@ def resolve_scan(
         matched_by=result.matched_by,
         rule_name=result.rule_name,
         item=ItemResponse.model_validate(result.item) if result.item else None,
+        size=result.size,
+        unit=result.unit.code if result.unit else None,
+        unit_problem=units.why_not(result.unit) if result.unit and not units.available(db, result.unit) else None,
     )
 
 
@@ -138,11 +144,13 @@ def reorder_rules(body: RuleOrder, db: Session = Depends(get_db), current_user: 
 class LinkIn(BaseModel):
     code: str = Field(min_length=1, max_length=MAX_SCAN_LENGTH)
     replace: bool = False  # move the code off another item onto this one
+    size: Optional[str] = Field(default=None, max_length=50)  # the size it means, for items with sizes
 
 
 class LinkOut(BaseModel):
     code: str
     inventory_item_id: UUID
+    size_key: str = ""
 
     model_config = {"from_attributes": True}
 
@@ -163,7 +171,7 @@ def list_links(item_id: UUID, db: Session = Depends(get_db), current_user: User 
     item = _item(db, current_user, item_id)
     return (
         db.query(ItemBarcode)
-        .filter_by(user_id=current_user.id, inventory_item_id=item.id)
+        .filter_by(user_id=current_user.id, inventory_item_id=item.id, is_identifier=False)
         .order_by(ItemBarcode.created_at)
         .all()
     )
@@ -178,21 +186,27 @@ def link_code(
     code = barcode_rules.clean_code(body.code)
     if not code:
         raise HTTPException(status_code=422, detail="Barcode is empty.")
+    key = barcode_rules.size_key(body.size)
+    if key and key not in {barcode_rules.size_key(size) for size, _ in barcode_rules.sized_rows(item)}:
+        raise HTTPException(status_code=404, detail="That size isn't on this item.")
     existing = db.query(ItemBarcode).filter_by(user_id=current_user.id, code=code).first()
     if existing and existing.inventory_item_id == item.id:
+        if key and not existing.is_identifier:
+            existing.size_key = key
+            db.commit()
         return existing
     if existing:
         if not body.replace:
             other = db.get(InventoryItem, existing.inventory_item_id)
             name = other.name if other else "another item"
             raise HTTPException(status_code=409, detail=f"This barcode is already linked to {name}.")
-        existing.inventory_item_id = item.id
+        existing.inventory_item_id, existing.size_key, existing.is_identifier = item.id, key, False
         db.commit()
         return existing
-    links = db.query(func.count(ItemBarcode.id)).filter_by(inventory_item_id=item.id).scalar() or 0
+    links = db.query(func.count(ItemBarcode.id)).filter_by(inventory_item_id=item.id, is_identifier=False).scalar() or 0
     if links >= MAX_LINKS_PER_ITEM:
         raise HTTPException(status_code=409, detail=f"An item can have up to {MAX_LINKS_PER_ITEM} linked barcodes.")
-    link = ItemBarcode(user_id=current_user.id, inventory_item_id=item.id, code=code)
+    link = ItemBarcode(user_id=current_user.id, inventory_item_id=item.id, code=code, size_key=key)
     db.add(link)
     db.commit()
     db.refresh(link)
@@ -209,5 +223,7 @@ def unlink_code(
     ).first()
     if not link:
         raise HTTPException(status_code=404, detail="Barcode not linked to this item.")
+    if link.is_identifier:
+        raise HTTPException(status_code=409, detail="This code is on the item's labels. Set a different one instead.")
     db.delete(link)
     db.commit()

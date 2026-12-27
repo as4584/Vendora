@@ -12,19 +12,21 @@ import { smartSearch } from "../smartSearch";
 import type { CountPayload, MovementPayload, ScanIndex, ScanItem } from "../scanTypes";
 import { countAdjustment, projectIndex, type StockChange } from "./scanIndex";
 import { compareItems } from "../../utils/inventorySort";
+import { pricingKey } from "../../utils/inventory";
 import { centsToString, computeCheckout, sameBarcode, toCents } from "../../utils/checkout";
 import { assertSession, captureSession, isCurrentSession, requireAccount, subscribeSession, type AccountContext } from "../session";
 import { isOnline } from "./net";
 import { tryGetSender } from "./sender";
+import { dropPhotos, keepPhoto, photoUri, withPhotos } from "./photos";
 import { readAccountJSON, writeAccountJSON, updateAccountJSON, tempId, isTempId } from "./store";
 
 type Mirror = Record<string, InventoryItem>;
-type OutboxKind = "create_invoice" | StockChange["kind"];
+type OutboxKind = "create_invoice" | "item_photos" | StockChange["kind"];
 interface OutboxEntry {
   id: string;
   kind: OutboxKind;
   path: string;
-  method: "POST" | "PUT";
+  method: "POST" | "PUT" | "PATCH";
   body: any;
   tempId?: string;
   localItem?: InventoryItem;
@@ -39,6 +41,9 @@ export interface FailedSync {
   message: string;
   createdAt: string;
   failedAt: string;
+  /** What was in it, in words, and the change itself so it can be sent again. Missing on old ones. */
+  details?: string[];
+  entry?: OutboxEntry;
 }
 
 interface Journal {
@@ -51,6 +56,8 @@ interface Journal {
   remap: Record<string, string>;
   pendingInvoices: InvoiceData[];
   failed: FailedSync[];
+  /** Checkouts being sent right now. One still here after a restart never got its answer. */
+  unanswered?: Record<string, OutboxEntry>;
   lastSync: string | null;
 }
 
@@ -80,6 +87,9 @@ function applyRemap(entry: OutboxEntry, remap: Record<string, string>): OutboxEn
   if (entry.kind === "update_item") {
     const id = path.slice("/inventory/".length);
     path = `/inventory/${remap[id] ?? id}`;
+  } else if (entry.kind === "item_photos") {
+    const id = path.split("/")[2];
+    path = `/inventory/${remap[id] ?? id}/photos`;
   }
   if (body?.item_id && remap[body.item_id]) body = { ...body, item_id: remap[body.item_id] };
   if (Array.isArray(body?.lines)) {
@@ -172,8 +182,22 @@ function projectMirror(journal: Journal): Mirror {
       mirror[entry.localItem.id] = entry.localItem;
     } else if (entry.kind === "update_item") {
       const id = entry.path.slice("/inventory/".length);
-      const { expected_quantity: _expected, ...fields } = entry.body;
-      mirror[id] = { ...mirror[id], ...fields, id, updated_at: entry.createdAt, _pending: true };
+      const { expected_quantity: _expected, expected_variants: _sizes, client_request_id: _request, ...fields } = entry.body;
+      const item = mirror[id];
+      if (fields.custom_attributes) fields.custom_attributes = { ...item?.custom_attributes, ...fields.custom_attributes };
+      const updated = { ...item, ...fields, id, updated_at: entry.createdAt, _pending: true };
+      if (item && pricingKey(item) !== pricingKey(updated)) {
+        updated.estimate = updated.estimate_options = updated.estimate_hint = null;
+      }
+      mirror[id] = updated;
+    } else if (entry.kind === "item_photos") {
+      const item = mirror[entry.path.split("/")[2]];
+      if (item) {
+        mirror[item.id] = {
+          ...item, photo_front_url: photoUri(entry.body.photo_front) ?? item.photo_front_url,
+          photo_back_url: photoUri(entry.body.photo_back) ?? item.photo_back_url,
+        };
+      }
     } else {
       applyStockChange(mirror, entry, true, journal, prior);
     }
@@ -208,6 +232,9 @@ export async function offlineListItems(params: ListItemsParams, session = captur
   if (params.source) items = items.filter((i) => i.source === params.source);
   if (params.availableOnly) items = items.filter((i) => i.quantity > 0);
   if (params.upc) items = items.filter((i) => sameBarcode(i.upc, params.upc));
+  if (params.missingCost) items = items.filter((i) => i.buy_price == null);
+  if (params.needsMatch) items = items.filter((i) => i.estimate_options?.length);
+  if (params.missingPrice) items = items.filter((i) => i.expected_sell_price == null);
   // Same order as the server's sort menu; a search then ranks best match first.
   items.sort(compareItems(params.sort ?? "newest"));
   if (params.q) items = smartSearch(items, params.q);
@@ -228,8 +255,10 @@ export async function offlineGetItem(id: string, session = captureSession()): Pr
 
 async function enqueue<T>(
   account: AccountContext, entry: OutboxEntry, result: (journal: Journal) => T,
+  also?: (journal: Journal, entry: OutboxEntry) => void,
 ): Promise<T> {
   const receipt = await updateJournal(account, (journal) => {
+    also?.(journal, entry);
     journal.outbox.push(entry);
     return result(journal);
   });
@@ -309,7 +338,42 @@ export async function queueSaleOrder(payload: CreateSaleOrderPayload, session = 
     fee_amount: centsToString(fee), net_amount: centsToString(totals.gross - fee),
     payments: payload.payments ?? (payload.method ? [{ method: payload.method, amount: centsToString(totals.total) }] : []),
     created_at: now, transactions: [], pending: true,
-  }));
+  }), (journal, entry) => { delete journal.unanswered?.[entry.body.client_request_id]; });
+}
+
+/**
+ * Write a checkout down before sending it. If the app is closed before the answer comes,
+ * the next start sends the same request again: the server records it once either way.
+ */
+const sending = new Set<string>();
+// Signed out mid-sale: its answer can't be recorded any more, so the next sign-in sends it again.
+subscribeSession(() => sending.clear());
+export async function rememberCheckout(payload: CreateSaleOrderPayload & { client_request_id: string }, session = captureSession()): Promise<void> {
+  const id = payload.client_request_id;
+  sending.add(id);
+  await updateJournal(requireAccount(session), (journal) => {
+    (journal.unanswered ??= {})[id] = {
+      id: tempId("ob"), kind: "sale_order", path: "/transactions/order", method: "POST",
+      body: payload, createdAt: new Date().toISOString(), attempts: 0,
+    };
+  });
+}
+export async function forgetCheckout(id: string, session = captureSession()): Promise<void> {
+  try {
+    if (session.ownerId) await updateJournal(requireAccount(session), (journal) => { delete journal.unanswered?.[id]; });
+  } finally {
+    sending.delete(id);
+  }
+}
+
+/** Photos taken without signal, or whose upload was cut off. They follow their item. */
+export async function queuePhotos(id: string, front: string | null | undefined, back: string | null | undefined, session = captureSession()): Promise<void> {
+  const account = requireAccount(session);
+  const body = { photo_front: await keepPhoto(account.ownerId, front), photo_back: await keepPhoto(account.ownerId, back) };
+  await enqueue(account, {
+    id: tempId("ob"), kind: "item_photos", path: `/inventory/${id}/photos`, method: "PATCH",
+    body, createdAt: new Date().toISOString(), attempts: 0,
+  }, () => undefined);
 }
 
 /** One durable entry per trade. Pairs given leave stock now; pairs received appear after sync. */
@@ -385,10 +449,17 @@ function dropPendingInvoice(journal: Journal, temp: string) {
 }
 
 function referencesTemp(entry: OutboxEntry, temp: string): boolean {
-  return entry.path === `/inventory/${temp}` || entry.body?.item_id === temp ||
+  return entry.path === `/inventory/${temp}` || entry.path === `/inventory/${temp}/photos` || entry.body?.item_id === temp ||
     entry.body?.give?.some((line: CreateTradePayload["give"][number]) => line.item_id === temp) ||
     entry.body?.lines?.some((line: CreateSaleOrderPayload["lines"][number]) => line.item_id === temp) ||
     entry.body?.items?.some((line: CreateInvoicePayload["items"][number]) => line.inventory_item_id === temp);
+}
+
+/** Everything ahead of it has been sent, so an id still made up here will never become real. */
+function needsMissingItem(entry: OutboxEntry): boolean {
+  const { item_id, lines, give, items } = entry.body ?? {};
+  const ids = [entry.path.split("/")[2], item_id, ...[...(lines ?? []), ...(give ?? [])].map(l => l.item_id), ...(items ?? []).map((l: { inventory_item_id?: string }) => l.inventory_item_id)];
+  return ids.some(id => isTempId(id));
 }
 
 /** A failed head stays queued unless the server definitively rejected it. */
@@ -402,7 +473,7 @@ function isTransient(err: unknown): boolean {
 const flushing = new Map<string, AccountContext>();
 
 function stockChange(entry: OutboxEntry): StockChange | null {
-  if (entry.kind === "create_invoice") return null;
+  if (entry.kind === "create_invoice" || entry.kind === "item_photos") return null;
   if (entry.kind === "create_item") {
     return entry.localItem ? { kind: entry.kind, body: scanItem(entry.localItem) } : null;
   }
@@ -531,16 +602,26 @@ export async function flushOutbox(): Promise<void> {
   const account = requireAccount(session);
   flushing.set(account.ownerId, account);
   try {
+    // Checkouts from before the app was closed go first, in the order they were made.
+    if (Object.keys((await readJournal(account)).unanswered ?? {}).some(id => !sending.has(id))) {
+      await updateJournal(account, (journal) => {
+        for (const [id, entry] of Object.entries(journal.unanswered ?? {})) {
+          if (sending.has(id)) continue;
+          journal.outbox.push(entry);
+          delete journal.unanswered![id];
+        }
+      });
+    }
     while (isCurrentSession(account) && isOnline()) {
       const snapshot = await readJournal(account);
       assertSession(account);
       if (!snapshot.outbox.length) break;
       const entry = applyRemap(snapshot.outbox[0], snapshot.remap);
-      if (entry.kind.startsWith("stock_") && (isTempId(entry.body.item_id) ||
-        entry.body.lines?.some((line: CountPayload["lines"][number]) => isTempId(line.item_id)))) break;
       let result: InventoryItem | undefined;
       try {
-        result = await send(entry.path, entry.method, entry.body, account);
+        if (needsMissingItem(entry)) throw Object.assign(new Error("Its item was never saved."), { status: 409 });
+        const body = entry.kind === "item_photos" ? await withPhotos(entry.body) : entry.body;
+        result = await send(entry.path, entry.method, body, account);
         assertSession(account);
         if (entry.kind === "create_item" && !result?.id) throw new Error("Missing created item ID");
       } catch (err) {
@@ -562,10 +643,13 @@ export async function flushOutbox(): Promise<void> {
           journal.outbox = journal.outbox.filter((other) => !ids.has(other.id));
           const failedAt = new Date().toISOString();
           for (const other of rejected) {
-            journal.failed.push({ id: other.id, kind: other.kind, message, createdAt: other.createdAt, failedAt });
+            journal.failed.push({
+              id: other.id, kind: other.kind, message, createdAt: other.createdAt, failedAt,
+              details: describe(applyRemap(other, journal.remap), journal), entry: other,
+            });
             if (other.kind === "create_invoice" && other.tempId) dropPendingInvoice(journal, other.tempId);
           }
-          journal.failed = journal.failed.slice(-50);
+          journal.failed = journal.failed.slice(-200);
         });
         notifySync();
         if (transient) break;
@@ -586,6 +670,8 @@ export async function flushOutbox(): Promise<void> {
           }
         } else if (entry.kind === "update_item" && result?.id) {
           journal.mirror[result.id] = result;
+        } else if (entry.kind === "item_photos") {
+          if (result?.id) journal.mirror[result.id] = result;
         } else if (entry.kind === "create_invoice" && entry.tempId) {
           dropPendingInvoice(journal, entry.tempId);
         } else {
@@ -595,6 +681,7 @@ export async function flushOutbox(): Promise<void> {
         journal.outbox.shift();
         journal.lastSync = new Date().toISOString();
       });
+      if (entry.kind === "item_photos") await dropPhotos(entry.body);
       notifySync();
     }
   } catch (error) {
@@ -619,10 +706,58 @@ export async function getFailedSyncs(): Promise<FailedSync[]> {
   return journal.failed;
 }
 
-export async function clearFailedSyncs(): Promise<void> {
-  const session = captureSession();
-  if (!session.ownerId) return;
-  await updateJournal(requireAccount(session), (journal) => { journal.failed = []; });
+/** The change in words, so nothing has to be remembered: "2 x Shirt, size M, $20.00". */
+function describe(entry: OutboxEntry, journal: Journal): string[] {
+  const nameOf = (id?: string) => {
+    const waiting = [...journal.outbox, ...journal.failed.flatMap(f => f.entry ?? [])].find(e => e.tempId === id)?.localItem;
+    return (id && (journal.mirror[id] ?? waiting)?.name) || "Item";
+  };
+  const line = (l: { item_id?: string; quantity?: number; size?: string; unit_price?: string; value?: string }) =>
+    `${l.quantity ?? 1} x ${nameOf(l.item_id)}${l.size ? `, size ${l.size}` : ""}, $${l.unit_price ?? l.value ?? "0.00"}`;
+  const { body } = entry;
+  switch (entry.kind) {
+    case "sale_order":
+      return [
+        ...body.lines.map(line),
+        ...(body.discount_amount ? [`Discount $${body.discount_amount}`] : body.discount_percent ? [`Discount ${body.discount_percent}%`] : []),
+        ...(body.tax_rate ? [`Tax ${body.tax_rate}%`] : []),
+        `Paid: ${(body.payments ?? [{ method: body.method }]).map((p: { method: string; amount?: string }) => `${p.method}${p.amount ? ` $${p.amount}` : ""}`).join(", ")}`,
+        ...(body.notes ? [body.notes] : []),
+      ];
+    case "quick_sale": return [`${nameOf(body.item_id)}, $${body.gross_amount}, ${body.method}`];
+    case "trade": return [...body.give.map((l: CreateTradePayload["give"][number]) => `Gave ${line(l)}`),
+      ...body.get.map((g: CreateTradePayload["get"][number]) => `Got ${g.name}, $${g.value}`), `Cash $${body.cash_amount}`];
+    case "create_invoice": return [body.customer_name, ...body.items.map((l: CreateInvoicePayload["items"][number]) => `${l.quantity} x ${l.description}, $${l.unit_price}`)];
+    case "create_item": return [`${body.quantity ?? 1} x ${body.name}${body.size ? `, size ${body.size}` : ""}`];
+    case "update_item": case "item_photos": return [nameOf(entry.path.split("/")[2])];
+    case "stock_count": return body.lines.map((l: CountPayload["lines"][number]) => `${nameOf(l.item_id)}: counted ${l.counted}`);
+    default: return [`${body.quantity ?? 1} x ${nameOf(body.item_id)}`];
+  }
+}
+
+/** Send a rejected change again, say after fixing the stock. The same request id, so never twice. */
+export async function retryFailedSync(id: string): Promise<void> {
+  await updateJournal(requireAccount(captureSession()), (journal) => {
+    const failed = journal.failed.find(f => f.id === id);
+    if (!failed?.entry) return;
+    // A sale of a refused new item needs that item first.
+    const parents = journal.failed.filter(f => f !== failed && f.entry?.tempId && f.entry.kind === "create_item" &&
+      referencesTemp(applyRemap(failed.entry!, journal.remap), f.entry.tempId));
+    const again = [...parents, failed];
+    journal.failed = journal.failed.filter(f => !again.includes(f));
+    for (const { entry } of again) journal.outbox.push({ ...entry!, attempts: 0 });
+  });
+  notifySync();
+  flushInBackground();
+}
+
+export async function dismissFailedSync(id: string): Promise<void> {
+  const dropped = await updateJournal(requireAccount(captureSession()), (journal) => {
+    const failed = journal.failed.find(f => f.id === id);
+    journal.failed = journal.failed.filter(f => f !== failed);
+    return failed?.entry;
+  });
+  if (dropped?.kind === "item_photos") await dropPhotos(dropped.body);
   notifySync();
 }
 

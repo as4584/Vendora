@@ -15,9 +15,10 @@ import { render, waitFor, act, fireEvent } from '@testing-library/react-native';
 import * as apiMock from '../services/api';
 import * as fileActionsMock from '../utils/fileActions';
 import DashboardScreen from '../app/(tabs)/dashboard';
+import { saveSnapshot } from '../services/offline/snapshot';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
-  require('../__mocks__/async-storage'),
+  jest.requireActual('../__mocks__/async-storage'),
 );
 
 jest.mock('../components/GetStarted', () => ({ GetStarted: () => null }));
@@ -27,13 +28,15 @@ jest.mock('../components/AgingCard', () => ({ AgingCard: () => null }));
 jest.mock('../services/offline/snapshot', () => ({
   peekSnapshot: () => undefined,
   loadSnapshot: async () => undefined,
-  saveSnapshot: () => undefined,
+  saveSnapshot: jest.fn(),
 }));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockFocused = true;
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void) => require('react').useEffect(mockFocused ? cb : () => {}, [cb, mockFocused]),
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 
@@ -133,6 +136,7 @@ function setupMocks({
 }
 
 beforeEach(() => {
+  mockFocused = true;
   mockUser = { business_name: 'Alex Store' };
   jest.clearAllMocks();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -149,6 +153,61 @@ afterEach(() => {
 });
 
 describe('DashboardScreen', () => {
+  it('keeps the latest identification count and snapshot when old analytics finishes late', async () => {
+    setupMocks();
+    const slow = deferred<apiMock.AdvancedAnalytics>();
+    (apiMock.getAdvancedAnalytics as jest.Mock).mockReturnValueOnce(slow.promise);
+    (apiMock.getDashboard as jest.Mock).mockResolvedValueOnce({ ...MOCK_DASHBOARD, items_to_match: 0 });
+    const screen = render(<DashboardScreen />);
+    await waitFor(() => expect(apiMock.getAdvancedAnalytics).toHaveBeenCalled());
+    mockFocused = false;
+    screen.rerender(<DashboardScreen />);
+    const items = [{ id: 'moon-mug', name: 'Moon Mug', quantity: 2 }];
+    (apiMock.listItems as jest.Mock).mockResolvedValue({ items });
+    (apiMock.getDashboard as jest.Mock).mockResolvedValue({ ...MOCK_DASHBOARD, items_to_match: 2 });
+    mockFocused = true;
+    screen.rerender(<DashboardScreen />);
+    await screen.findByText('Help us identify 2 items');
+    await act(async () => slow.resolve(MOCK_ANALYTICS));
+    expect(screen.getByText('Help us identify 2 items')).toBeTruthy();
+    expect(saveSnapshot).toHaveBeenCalledTimes(1);
+    expect(saveSnapshot).toHaveBeenCalledWith('dashboard', expect.objectContaining({ inventory: items }));
+  });
+
+  it('opens the identification queue from the dashboard count', async () => {
+    setupMocks();
+    (apiMock.getDashboard as jest.Mock).mockResolvedValue({ ...MOCK_DASHBOARD, items_to_match: 3 });
+    const screen = render(<DashboardScreen />);
+    fireEvent.press(await screen.findByText('Help us identify 3 items'));
+    expect(mockPush).toHaveBeenCalledWith('/inventory/match');
+  });
+
+  it('shows units for unpriced stock and opens price entry', async () => {
+    setupMocks();
+    (apiMock.getDashboard as jest.Mock).mockResolvedValue({
+      ...MOCK_DASHBOARD, total_inventory_value: '0.00', total_expected_value: '0.00',
+      units_in_stock: 137, items_missing_price: 3,
+    });
+    const screen = render(<DashboardScreen />);
+    await screen.findByText('Units in stock');
+    expect(screen.getByText('137')).toBeTruthy();
+    expect(screen.queryByText('Inventory value')).toBeNull();
+    fireEvent.press(screen.getByText('Add prices (optional)'));
+    expect(mockPush).toHaveBeenCalledWith('/inventory/add-costs?field=price');
+  });
+
+  it('shows selling value when only selling prices are available', async () => {
+    setupMocks();
+    (apiMock.getDashboard as jest.Mock).mockResolvedValue({
+      ...MOCK_DASHBOARD, total_inventory_value: '0.00', units_in_stock: 137, items_missing_price: 2,
+    });
+    const screen = render(<DashboardScreen />);
+    await screen.findByText('Worth at your prices');
+    expect(screen.getByText('$1,200')).toBeTruthy();
+    fireEvent.press(screen.getByText('2 without a price'));
+    expect(mockPush).toHaveBeenCalledWith('/inventory/add-costs?field=price');
+  });
+
   it('shows loading indicator on mount', () => {
     setupMocks();
     const { getByTestId } = render(<DashboardScreen />);
@@ -176,6 +235,9 @@ describe('DashboardScreen', () => {
     });
 
     await waitFor(() => expect(screen.getByTestId('dashboard-content')).toBeTruthy());
+    // Older cached dashboards omit the optional counts.
+    expect(screen.getByText('Inventory value')).toBeTruthy();
+    expect(screen.getAllByText('$600').length).toBeGreaterThan(0);
   });
 
   it('exits loading state and shows error view on API failure', async () => {

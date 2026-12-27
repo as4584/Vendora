@@ -529,7 +529,8 @@ class TestInventoryImportRouteEdges:
         with pytest.raises(HTTPException, match="no header"):
             inventory_router._parse_csv_bytes(b"")
         mapped, error = inventory_router._coerce_row({"name": "Bad", "quantity": "many"}, {"name": "name", "quantity": "quantity"})
-        assert mapped == {} and "quantity" in error
+        # What could be read is kept, so fixing one cell doesn't lose the others.
+        assert mapped == {"name": "Bad", "quantity": "many"} and "quantity" in error
 
     def test_import_matches_existing_upc_and_skips_unusable_rows(self, client, auth_headers):
         client.post(

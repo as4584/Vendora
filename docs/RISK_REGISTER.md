@@ -463,3 +463,10 @@ Inventory Intelligence risks
 - A stale phone double-correcting a count: online sales update the phone's index directly, and counting refreshes first. Residual: a count started fully offline can miss sales made on another device before that phone last synced.
 - Printer or camera quality: labels decode from the rendered PDF at 203 dpi. Physical printers and phone cameras still need a hands-on check before release.
 - One login per business: staff share the owner's access until employee roles exist.
+
+## Estimated value
+
+- Wrong product: the matcher asks when unsure and every estimate names what it matched, but a new kind of odd name can still slip through. The seller can reject it with "Not this item?".
+- Price sources can disappear or change their terms. Commercial use must be confirmed for TCGdex/TCGplayer data, YGOPRODeck, Scryfall, upcitemdb and StockX before estimates are sold as a paid feature.
+- Official brand stores show retail price, which can be far from resale value for hyped items.
+- Catalogs use about 60 MB of server memory (peak about 125 MB while loading).

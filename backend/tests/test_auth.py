@@ -462,7 +462,7 @@ class TestSessionsAndAccountLifecycle:
             "/api/v1/auth/account",
             json={"password": "wrong-password", "confirmation": "DELETE"},
             headers=auth_headers,
-        ).status_code == 401
+        ).status_code == 403
         assert client.request(
             "DELETE",
             "/api/v1/auth/account",

@@ -13,7 +13,7 @@ import { useNetwork } from "../context/network";
 import { COLORS } from "../theme/tokens";
 
 export function OfflineBanner() {
-  const { online, pending, failed, dismissFailed } = useNetwork();
+  const { online, pending, failed } = useNetwork();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -21,13 +21,10 @@ export function OfflineBanner() {
     return (
       <View style={[styles.bar, { paddingTop: insets.top + 6, backgroundColor: COLORS.danger }]}>
         <Text style={styles.text}>
-          {failed} offline change{failed === 1 ? "" : "s"} couldn&apos;t be saved. Please check and re-enter.
+          {failed} offline change{failed === 1 ? "" : "s"} couldn&apos;t be saved. They&apos;re kept for you.
         </Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/sync-issues")} hitSlop={10}>
           <Text style={[styles.text, styles.dismiss]}>Review</Text>
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" onPress={dismissFailed} hitSlop={10}>
-          <Text style={[styles.text, styles.dismiss]}>Dismiss</Text>
         </TouchableOpacity>
       </View>
     );

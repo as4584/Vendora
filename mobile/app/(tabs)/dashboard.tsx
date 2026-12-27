@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { HomeTools } from "../../components/ModePicker";
+import { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
+  Pressable,
   RefreshControl,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as api from "../../services/api";
 import { useAuth } from "../../context/auth";
@@ -70,7 +72,9 @@ export default function DashboardScreen() {
     };
   });
 
+  const generation = useRef(0);
   const fetchAll = useCallback(async (mode: "load" | "refresh" = "load") => {
+    const request = ++generation.current;
     if (mode === "refresh") setView((c) => ({ ...c, refreshing: true }));
     try {
       const [dashboardResult, analyticsResult, inventoryResult] = await Promise.allSettled([
@@ -78,6 +82,7 @@ export default function DashboardScreen() {
         api.getAdvancedAnalytics(30),
         api.listItems({ perPage: 100, availableOnly: true }),
       ]);
+      if (request !== generation.current) return;
       if (dashboardResult.status === "rejected") throw dashboardResult.reason;
       const fresh = {
         data: dashboardResult.value,
@@ -87,12 +92,13 @@ export default function DashboardScreen() {
       saveSnapshot(DASHBOARD_SNAPSHOT, fresh);
       setView({ ...fresh, loading: false, refreshing: false, loadError: false });
     } catch {
+      if (request !== generation.current) return;
       // Keep showing the last numbers if we have them; error only on a cold, failed load.
       setView((c) => ({ ...c, loading: false, refreshing: false, loadError: !c.data }));
     }
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
     void loadSnapshot<DashboardSnapshot>(DASHBOARD_SNAPSHOT).then((snap) => {
       if (active && snap) setView((c) => (c.loading ? { ...c, ...snap, loading: false } : c));
@@ -100,9 +106,10 @@ export default function DashboardScreen() {
     const timer = setTimeout(() => void fetchAll(), 0);
     return () => {
       active = false;
+      generation.current++;
       clearTimeout(timer);
     };
-  }, [fetchAll]);
+  }, [fetchAll]));
 
   if (view.loading) {
     return <SkeletonDashboard testID="dashboard-loading" />;
@@ -154,6 +161,7 @@ export default function DashboardScreen() {
         <RefreshControl refreshing={view.refreshing} onRefresh={() => fetchAll("refresh")} tintColor={COLORS.primary} />
       }
     >
+      <HomeTools />
       {/* Header: the context (business + date), not a greeting */}
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
@@ -182,9 +190,34 @@ export default function DashboardScreen() {
       <SavingsCard />
       <AgingCard />
 
-      {/* 2x2 stat grid */}
+      {/* Stat cards */}
+      {(data.items_to_match ?? 0) > 0 && (
+        <Pressable accessibilityRole="button" style={{ minHeight: 48, justifyContent: "center" }}
+          onPress={() => router.push("/inventory/match")}>
+          <Text style={{ color: COLORS.primaryBright }}>Help us identify {data.items_to_match} {data.items_to_match === 1 ? "item" : "items"}</Text>
+        </Pressable>
+      )}
+      {!!data.items_estimated && data.items_estimated > 0 && data.estimated_value != null && (
+        <View style={styles.grid}>
+          <StatCard label="Estimated value" value={`About ${money(data.estimated_value)}`}
+            delta={`${data.items_estimated} ${data.items_estimated === 1 ? "item" : "items"}, based on online prices`}
+            deltaTone="muted" onPress={() => router.push("/inventory/add-costs?field=price")} />
+        </View>
+      )}
       <View style={styles.grid}>
-        <StatCard label="Inventory value" value={money(data.total_inventory_value)} delta={`${data.items_in_stock} in stock`} deltaTone="muted" />
+        {Number(data.total_inventory_value) || Number(data.total_expected_value) || !data.units_in_stock ? (
+          <StatCard
+            label={Number(data.total_inventory_value) ? "Inventory value" : "Worth at your prices"}
+            value={money(Number(data.total_inventory_value) ? data.total_inventory_value : data.total_expected_value)}
+            delta={data.items_missing_price ? `${data.items_missing_price} without a price` : `${data.items_in_stock} in stock`}
+            deltaTone="muted"
+            onPress={data.items_missing_price ? () => router.push("/inventory/add-costs?field=price") : undefined}
+          />
+        ) : (
+          // Counting without prices is a fine way to use the app: show the count, not "$0".
+          <StatCard label="Units in stock" value={String(data.units_in_stock)} delta="Add prices (optional)" deltaTone="muted"
+            onPress={() => router.push("/inventory/add-costs?field=price")} />
+        )}
         <StatCard label="Total items" value={String(data.total_items)} delta={`${data.items_listed} listed`} deltaTone="muted" />
       </View>
       <View style={styles.grid}>

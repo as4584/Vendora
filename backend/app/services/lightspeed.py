@@ -22,6 +22,7 @@ from app.models.inventory import InventoryItem, InventoryExternalLink, Inventory
 from app.models.provider import ProviderSyncRun
 from app.models.transaction import Transaction
 from app.security.token_encryption import decrypt_token, encrypt_token
+from app.services.inventory import ShopError, _lock_fresh, book_shop_sale, follow_shop_count, read_shop_json, shop_time
 from app.services.providers.base import ProviderAdapter, SyncResult
 
 logger = logging.getLogger(__name__)
@@ -218,23 +219,22 @@ class LightspeedService(ProviderAdapter):
         headers = {"Authorization": f"Bearer {access_token}"}
         async with httpx.AsyncClient(timeout=30) as client:
             while True:
-                resp = await client.get(
-                    url,
-                    headers=headers,
-                    params={
-                        "limit": _PAGE_SIZE,
-                        "offset": offset,
-                        "load_relations": '["Category","Prices"]' if root_key == "Item" else '["SaleLines"]',
-                    },
-                )
-                if resp.status_code == 429:
+                try:
+                    data = await read_shop_json("Lightspeed", client.get(
+                        url,
+                        headers=headers,
+                        params={
+                            "limit": _PAGE_SIZE,
+                            "offset": offset,
+                            "load_relations": '["Category","Prices"]' if root_key == "Item" else '["SaleLines"]',
+                        },
+                    ))
+                except ShopError as exc:
+                    if exc.code != 429:
+                        raise
                     logger.warning("Lightspeed rate limit hit, sleeping 60s")
                     await asyncio.sleep(60)
                     continue
-                if resp.status_code >= 400:
-                    logger.error("Lightspeed API error %s: %s", resp.status_code, resp.text)
-                    break
-                data = resp.json()
                 batch = data.get(root_key, [])
                 if isinstance(batch, dict):
                     batch = [batch]
@@ -367,7 +367,7 @@ class LightspeedService(ProviderAdapter):
 
         On update:
           - Rewrites name/sku/upc/category/prices.
-          - If quantity changed, writes a 'sync' ledger entry.
+          - Applies what changed in Lightspeed's count since last time ('sync' ledger entry).
           - Ensures InventoryExternalLink exists and stamps last_synced_at.
 
         On create:
@@ -398,7 +398,8 @@ class LightspeedService(ProviderAdapter):
             category_name = cat.get("name") or None
 
         buy_price = self._safe_decimal(ls_item.get("defaultCost", "0.00"))
-        new_qty = int(ls_item.get("qoh", 1))
+        told = ls_item.get("qoh")
+        told = None if told is None else max(0, int(told))
         new_sku = ls_item.get("systemSku") or None
 
         # Primary lookup via InventoryExternalLink -----------------------------
@@ -444,7 +445,7 @@ class LightspeedService(ProviderAdapter):
 
         if item:
             # ── Update existing item ─────────────────────────────────────────
-            old_qty = item.quantity
+            _lock_fresh(db, item)  # always the item before its link
             item.name = ls_item.get("description", item.name)
             item.sku = new_sku or item.sku
             item.upc = ls_item.get("upc") or item.upc
@@ -452,19 +453,6 @@ class LightspeedService(ProviderAdapter):
             item.buy_price = buy_price
             item.expected_sell_price = sell_price
             db.add(item)
-
-            # Write ledger entry only if quantity actually changed
-            if new_qty != old_qty:
-                item.quantity = new_qty
-                db.add(InventoryStockLedger(
-                    inventory_item_id=item.id,
-                    user_id=user_id,
-                    delta_quantity=new_qty - old_qty,
-                    quantity_after=new_qty,
-                    event_type="sync",
-                    source_type="lightspeed",
-                    source_id=external_id,
-                ))
 
             # Ensure external link exists (backfill for legacy items)
             if link is None:
@@ -481,10 +469,12 @@ class LightspeedService(ProviderAdapter):
                 link.external_sku = new_sku
                 link.last_synced_at = now
                 db.add(link)
+            follow_shop_count(db, item, link, told)
 
             return item, False
 
         # ── Create new item + link ───────────────────────────────────────────
+        new_qty = 1 if told is None else told
         item = InventoryItem(
             user_id=user_id,
             name=ls_item.get("description") or "Unnamed Item",
@@ -508,6 +498,7 @@ class LightspeedService(ProviderAdapter):
             external_id=external_id,
             external_sku=new_sku,
             last_synced_at=now,
+            last_quantity=told,
         ))
 
         # Write initial quantity as an import_adjust ledger entry
@@ -544,26 +535,23 @@ class LightspeedService(ProviderAdapter):
 
         gross = self._safe_decimal(ls_sale.get("total", "0.00"))
         tax = self._safe_decimal(ls_sale.get("totalTax", "0.00"))
-        net = gross - tax
 
-        if existing:
-            existing.gross_amount = gross
-            existing.net_amount = net
-            return existing, False
-
-        txn = Transaction(
+        txn = existing or Transaction(
             user_id=user_id,
             method="other",
-            status="completed",
-            gross_amount=gross,
             fee_amount=Decimal("0.00"),
-            net_amount=net,
             external_reference_id=sale_id,
             notes=f"Lightspeed sale #{sale_id}",
             source="lightspeed",
         )
-        db.add(txn)
-        return txn, True
+        # A refund is a sale of its own in Lightspeed, with a negative total, so it takes itself off.
+        voided = str(ls_sale.get("voided")).lower() == "true"
+        unpaid = str(ls_sale.get("completed")).lower() == "false"  # an open cart or a layaway
+        book_shop_sale(
+            db, txn, total=gross, tax=tax, sale_status="failed" if voided else "pending" if unpaid else "completed",
+            when=shop_time(ls_sale.get("completeTime")) or shop_time(ls_sale.get("createTime")),
+        )
+        return txn, existing is None
 
     async def _do_sync(
         self, db: Session, user_id: uuid.UUID, run: ProviderSyncRun
@@ -586,10 +574,24 @@ class LightspeedService(ProviderAdapter):
 
         result = SyncResult(run_id=run.id)
 
-        # --- Inventory Items ---
+        # Both are read before anything is written, so a failed read changes nothing.
         ls_items = await self._get_all_pages(decrypt_token(token.access_token), f"{base}/Item.json", "Item")
+        ls_sales = await self._get_all_pages(decrypt_token(token.access_token), f"{base}/Sale.json", "Sale")
+
+        # --- Inventory Items ---
         for ls_item in ls_items:
-            item, created = self._upsert_inventory_item(db, user_id, ls_item)
+            try:
+                with db.begin_nested():
+                    item, created = self._upsert_inventory_item(db, user_id, ls_item)
+            except Exception as exc:
+                logger.error("Lightspeed: error upserting item %s: %s", ls_item.get("itemID"), exc)
+                self.record_issue(
+                    db, user_id, issue_type="import_error", severity="error", run=run,
+                    external_id=str(ls_item.get("itemID", "")) or None, details={"error": str(exc)[:500]},
+                )
+                result.errors_count += 1
+                continue
+            db.commit()  # let go of the item, or a checkout would wait for the whole sync
             if item is None:
                 # Linked InventoryItem was soft-deleted — surface as reconciliation issue
                 external_id = str(ls_item.get("itemID", ""))
@@ -619,9 +621,14 @@ class LightspeedService(ProviderAdapter):
         )
 
         # --- Sales / Transactions ---
-        ls_sales = await self._get_all_pages(decrypt_token(token.access_token), f"{base}/Sale.json", "Sale")
         for ls_sale in ls_sales:
-            _, created = self._upsert_transaction(db, user_id, ls_sale)
+            try:
+                with db.begin_nested():
+                    _, created = self._upsert_transaction(db, user_id, ls_sale)
+            except Exception as exc:
+                logger.error("Lightspeed: error upserting sale %s: %s", ls_sale.get("saleID"), exc)
+                result.errors_count += 1
+                continue
             if created:
                 result.transactions_imported += 1
             else:

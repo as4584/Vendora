@@ -102,6 +102,8 @@ const PAGINATED_EMPTY: apiMock.PaginatedItems = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Answers one test queued and didn't use must not reach the next one.
+  (apiMock.listItems as jest.Mock).mockReset().mockResolvedValue(PAGINATED_EMPTY);
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 
@@ -151,9 +153,10 @@ describe('InventoryListScreen', () => {
     await act(async () => { fireEvent(input, 'blur'); });
   });
 
-  it('shows loading indicator on mount', () => {
+  it('shows loading indicator on mount', async () => {
     (apiMock.listItems as jest.Mock).mockImplementation(() => new Promise(() => {})); // never resolves
     const { getByTestId } = render(<InventoryListScreen />);
+    await act(async () => {});
     expect(getByTestId('inventory-loading')).toBeTruthy();
   });
 
@@ -240,6 +243,21 @@ describe('InventoryListScreen', () => {
     }
   });
 
+  it('drops a search that was about to start when the screen closes', async () => {
+    jest.useFakeTimers();
+    try {
+      const screen = render(<InventoryListScreen />);
+      await act(async () => jest.runOnlyPendingTimersAsync());
+      fireEvent.changeText(screen.getByLabelText('Search inventory'), 'jordan');
+      screen.unmount();
+      const before = (apiMock.listItems as jest.Mock).mock.calls.length;
+      await act(async () => jest.advanceTimersByTimeAsync(1000));
+      expect(apiMock.listItems).toHaveBeenCalledTimes(before);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('refreshes and appends the next page on end reached', async () => {
     (apiMock.listItems as jest.Mock)
       .mockResolvedValueOnce({
@@ -312,7 +330,7 @@ describe('InventoryListScreen', () => {
 
       // Swipe right sells; swipe left edits.
       fireEvent.press(screen.getByTestId('swipe-sell'));
-      expect(mockPush).toHaveBeenCalledWith('/inventory/sale?add=a');
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/inventory/sale', params: { add: 'a', at: expect.any(String) } });
       fireEvent.press(screen.getByTestId('swipe-edit'));
       expect(mockPush).toHaveBeenCalledWith('/inventory/edit?id=a');
     } finally {
@@ -383,9 +401,9 @@ describe('InventoryListScreen', () => {
     fireEvent.press(screen.getByText('Export'));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Export failed', 'export down'));
     fireEvent.press(screen.getByText('Import'));
-    fireEvent.press(screen.getByText('Add Stock'));
+    fireEvent.press(screen.getByText('Add Inventory'));
     expect(mockPush.mock.calls).toEqual(
-      expect.arrayContaining([['/inventory/import'], ['/inventory/add']]),
+      expect.arrayContaining([['/inventory/import'], [{ pathname: '/inventory/scan', params: { new: expect.any(String) } }]]),
     );
   });
 
@@ -516,15 +534,15 @@ describe('InventoryListScreen', () => {
     fireEvent.press(screen.getByLabelText('Filters'));
     const filterModal = screen
       .UNSAFE_getAllByType(require('react-native').Modal)
-      .find((m: any) => typeof m.props.onRequestClose === 'function');
-    filterModal.props.onRequestClose();
+      .find((m: any) => m.props.visible && m.findAll((n: any) => n.props.testID === 'filter-backdrop').length);
+    act(() => filterModal!.props.onRequestClose());
+    expect(screen.queryByTestId('filter-backdrop')).toBeNull();
   });
 
   it('loads the next page when the list reaches its end', async () => {
     const page1 = { items: [makeItem()], total: 40, page: 1, per_page: 24, pages: 2 };
-    (apiMock.listItems as jest.Mock)
-      .mockResolvedValueOnce(page1)
-      .mockResolvedValueOnce({ ...page1, items: [makeItem({ id: 'item-2', name: 'Page Two Item' })], page: 2 });
+    const page2 = { ...page1, items: [makeItem({ id: 'item-2', name: 'Page Two Item' })], page: 2 };
+    (apiMock.listItems as jest.Mock).mockImplementation(async ({ page }) => (page === 2 ? page2 : page1));
     const screen = render(<InventoryListScreen />);
     await screen.findByText('Jordan 1 Chicago');
     const list = screen.UNSAFE_getByType(require('react-native').FlatList);

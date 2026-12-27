@@ -7,6 +7,7 @@ import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View 
 import type { BulkUpdatePayload } from "../services/api";
 import { ActionButton, Icon } from "./ui";
 import { COLORS, SPACING } from "../theme/tokens";
+import { parseMoney } from "../utils/money";
 
 type PriceMode = "set" | "percent" | "amount";
 const PRICE_MODES: { key: PriceMode; label: string }[] = [
@@ -20,8 +21,7 @@ const STATUSES: { key: "in_stock" | "listed"; label: string }[] = [
 ];
 
 function parseNumber(text: string): number | null {
-  const n = Number(text.replace(/[$,%\s]/g, ""));
-  return text.trim() && Number.isFinite(n) ? n : null;
+  return parseMoney(text.trim().replace(/\s*%$/, "").replace(/^\+/, ""));
 }
 
 /** Turn the form into an API payload; returns an error string when invalid. */

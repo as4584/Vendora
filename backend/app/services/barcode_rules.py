@@ -20,8 +20,10 @@ from sqlalchemy.orm import Session
 
 from app.models.barcode import BarcodeRule, ItemBarcode
 from app.models.inventory import InventoryItem
+from app.models.locations import StockUnit
 
 LABEL_PREFIX = "RESQLO:ITEM:"
+UNIT_PREFIX = "RSN-"  # one single unit
 CODE_LIMIT = 50  # fits every barcode column (inventory UPC is the narrowest)
 MAX_SCAN_LENGTH = 4096  # QR codes can hold whole URLs
 
@@ -39,6 +41,23 @@ def fit_code(code: str, limit: int = CODE_LIMIT) -> str:
 
     digest = hashlib.sha256(code.encode("utf-8")).hexdigest()[:16].upper()
     return code[: limit - 17] + "H" + digest
+
+
+def size_key(size: Optional[str]) -> str:
+    """How a size is compared everywhere: '10.5 ' and '10.5' are one size."""
+    return (size or "").strip().lower()[:50]
+
+
+def sized_rows(item) -> list[tuple[str, int]]:
+    """(size, units) for an item that comes in sizes."""
+    raw = (item.custom_attributes or {}).get("variants")
+    rows: dict[str, tuple[str, int]] = {}
+    for v in raw if isinstance(raw, list) else []:
+        size = str(v.get("size") or "").strip() if isinstance(v, dict) else ""
+        if size:
+            shown, units = rows.get(size_key(size), (size, 0))
+            rows[size_key(size)] = (shown, units + max(0, int(v.get("quantity") or 0)))
+    return list(rows.values())
 
 
 def clean_code(raw: str) -> str:
@@ -115,8 +134,9 @@ def _best(query) -> Optional[InventoryItem]:
 
 def find_item(db: Session, user_id, code: str, field: str) -> tuple[Optional[InventoryItem], Optional[str]]:
     if field in ("auto", "linked"):
-        link = db.query(ItemBarcode).filter_by(user_id=user_id, code=code).first()
-        if link:
+        links = db.query(ItemBarcode).filter(
+            ItemBarcode.user_id == user_id, ItemBarcode.code.in_(sorted(upc_variants(code)))).all()
+        for link in sorted(links, key=lambda x: x.code != code):
             item = _live(db, user_id).filter(InventoryItem.id == link.inventory_item_id).first()
             if item:
                 return item, "linked"
@@ -141,6 +161,25 @@ class Resolution:
     item: Optional[InventoryItem]
     matched_by: Optional[str]  # label | resqlo_id | linked | upc | sku | serial | catalog | None
     rule_name: Optional[str]
+    size: Optional[str] = None  # which size of the item, when the code says
+    unit: Optional[StockUnit] = None  # the one physical unit, when its own sticker was scanned
+
+
+def scanned_size(db: Session, item: InventoryItem, code: str, matched_by: Optional[str]) -> Optional[str]:
+    """The size this code was printed for. A label made before the item had sizes means the size it had then."""
+    if matched_by == "label":
+        code = item.rsq_code or code
+    rows = db.query(ItemBarcode).filter(
+        ItemBarcode.inventory_item_id == item.id, ItemBarcode.code.in_(sorted(upc_variants(code))),
+        ItemBarcode.size_key != "").all()
+    row = min(rows, key=lambda x: x.code != code, default=None)
+    if row is None:
+        return None
+    return shown_size(item, row.size_key)
+
+
+def shown_size(item: InventoryItem, key: str) -> Optional[str]:
+    return next((size for size, _ in sized_rows(item) if size_key(size) == key), key.upper()) or None
 
 
 def user_rules(db: Session, user_id) -> list[BarcodeRule]:
@@ -153,6 +192,25 @@ def user_rules(db: Session, user_id) -> list[BarcodeRule]:
 
 
 def resolve(db: Session, user_id, raw: str) -> Resolution:
+    found = _resolve(db, user_id, raw)
+    if found.unit:
+        found.size = shown_size(found.item, found.unit.size_key)
+    elif found.item:
+        found.size = scanned_size(db, found.item, found.code, found.matched_by)
+    return found
+
+
+def _own_label(db: Session, user_id, code: str) -> Optional[InventoryItem]:
+    """An identifier printed on one of our labels. Seller rules never reinterpret it."""
+    link = db.query(ItemBarcode).filter_by(user_id=user_id, code=code, is_identifier=True).first()
+    item = _live(db, user_id).filter(InventoryItem.id == link.inventory_item_id).first() if link else None
+    if item and not link.size_key and not item.quantity:
+        # A plain SKU shared with a newer item: the one still in stock is the one in hand.
+        return _best(_live(db, user_id).filter(func.upper(InventoryItem.sku) == code)) or item
+    return item
+
+
+def _resolve(db: Session, user_id, raw: str) -> Resolution:
     code = clean_code(raw)
     if code.startswith(LABEL_PREFIX):
         try:
@@ -162,10 +220,20 @@ def resolve(db: Session, user_id, raw: str) -> Resolution:
         item = _live(db, user_id).filter(InventoryItem.id == item_id).first() if item_id else None
         return Resolution(code, item, "label" if item else None, None)
 
+    if code.startswith(UNIT_PREFIX):
+        unit = db.query(StockUnit).filter_by(user_id=user_id, code=code).first()
+        item = _live(db, user_id).filter(InventoryItem.id == unit.item_id).first() if unit else None
+        if item:
+            return Resolution(code, item, "unit", None, unit=unit)
+
     if code.startswith("RSQ-"):
         item = _live(db, user_id).filter(InventoryItem.rsq_code == code).first()
         if item:
             return Resolution(code, item, "resqlo_id", None)
+
+    item = _own_label(db, user_id, code)
+    if item:
+        return Resolution(code, item, "linked", None)
 
     for cand in candidates(code, user_rules(db, user_id)):
         item, how = find_item(db, user_id, cand.code, cand.field)

@@ -94,7 +94,7 @@ def map_condition(raw: Optional[str]) -> str:
     if mapped:
         return mapped
     raise HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail={
             "error": "invalid_condition",
             "message": f"Unknown condition '{raw}'. Use new, new_other, used, or an eBay condition value.",
@@ -570,7 +570,7 @@ async def create_listing(
     images = public_image_urls(item)
     if not images:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"error": "photo_required", "message": "Add at least one photo before listing on eBay."},
         )
     ebay_condition = map_condition(condition or item.condition)
@@ -779,6 +779,9 @@ async def fetch_comps(query: str, *, condition: Optional[str] = None, limit: int
     a standard keyset, so unless EBAY_MARKETPLACE_INSIGHTS is enabled this uses
     Browse API *active* listings and labels them honestly as asking prices.
     """
+    if settings.ENVIRONMENT == "production" and settings.EBAY_ENV != "production":
+        # eBay's sandbox returns invented listings; no price is better than a fake one.
+        raise EbayApiError(503, "eBay prices aren't available yet.", code="ebay_comps_unavailable")
     query = query.strip()[:100]
     bearer = await ebay_http.app_token()
     headers = {"X-EBAY-C-MARKETPLACE-ID": MARKETPLACE_ID}

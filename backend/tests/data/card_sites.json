@@ -1,0 +1,1792 @@
+{
+"https://api.tcgdex.net/v2/en/cards": [
+{
+"id": "base1-4",
+"localId": "4",
+"name": "Charizard"
+},
+{
+"id": "sv03.5-006",
+"localId": "006",
+"name": "Charizard ex"
+},
+{
+"id": "sv03.5-007",
+"localId": "007",
+"name": "Squirtle"
+},
+{
+"id": "base2-10",
+"localId": "10",
+"name": "Scyther"
+},
+{
+"id": "swsh3-19",
+"localId": "19",
+"name": "Charizard V"
+},
+{
+"id": "swsh3-20",
+"localId": "20",
+"name": "Charizard VMAX"
+},
+{
+"id": "A1-025",
+"localId": "025",
+"name": "Scyther"
+},
+{
+"id": "sv03.5-025",
+"localId": "025",
+"name": "Pikachu"
+},
+{
+"id": "base2-26",
+"localId": "26",
+"name": "Scyther"
+},
+{
+"id": "sv08.5-028",
+"localId": "028",
+"name": "Pikachu ex"
+},
+{
+"id": "A1-035",
+"localId": "035",
+"name": "Charizard"
+},
+{
+"id": "A1-036",
+"localId": "036",
+"name": "Charizard ex"
+},
+{
+"id": "swsh7-49",
+"localId": "49",
+"name": "Pikachu"
+},
+{
+"id": "A1-053",
+"localId": "053",
+"name": "Squirtle"
+},
+{
+"id": "base1-58",
+"localId": "58",
+"name": "Pikachu"
+},
+{
+"id": "sv08.5-059",
+"localId": "059",
+"name": "Umbreon"
+},
+{
+"id": "base2-60",
+"localId": "60",
+"name": "Pikachu"
+},
+{
+"id": "sv08.5-060",
+"localId": "060",
+"name": "Umbreon ex"
+},
+{
+"id": "base1-63",
+"localId": "63",
+"name": "Squirtle"
+},
+{
+"id": "base1-90",
+"localId": "90",
+"name": "Super Potion"
+},
+{
+"id": "base1-94",
+"localId": "94",
+"name": "Potion"
+},
+{
+"id": "A1-094",
+"localId": "094",
+"name": "Pikachu"
+},
+{
+"id": "swsh7-94",
+"localId": "94",
+"name": "Umbreon V"
+},
+{
+"id": "swsh7-95",
+"localId": "95",
+"name": "Umbreon VMAX"
+},
+{
+"id": "A1-096",
+"localId": "096",
+"name": "Pikachu ex"
+},
+{
+"id": "sv03.5-123",
+"localId": "123",
+"name": "Scyther"
+},
+{
+"id": "sv08.5-161",
+"localId": "161",
+"name": "Umbreon ex"
+},
+{
+"id": "sv03.5-170",
+"localId": "170",
+"name": "Squirtle"
+},
+{
+"id": "sv03.5-173",
+"localId": "173",
+"name": "Pikachu"
+},
+{
+"id": "sv08.5-179",
+"localId": "179",
+"name": "Pikachu ex"
+},
+{
+"id": "sv03.5-183",
+"localId": "183",
+"name": "Charizard ex"
+},
+{
+"id": "swsh7-188",
+"localId": "188",
+"name": "Umbreon V"
+},
+{
+"id": "swsh7-189",
+"localId": "189",
+"name": "Umbreon V"
+},
+{
+"id": "sv03.5-199",
+"localId": "199",
+"name": "Charizard ex"
+},
+{
+"id": "swsh7-214",
+"localId": "214",
+"name": "Umbreon VMAX"
+},
+{
+"id": "swsh7-215",
+"localId": "215",
+"name": "Umbreon VMAX"
+},
+{
+"id": "A1-232",
+"localId": "232",
+"name": "Squirtle"
+},
+{
+"id": "A1-253",
+"localId": "253",
+"name": "Charizard ex"
+},
+{
+"id": "A1-259",
+"localId": "259",
+"name": "Pikachu ex"
+},
+{
+"id": "A1-280",
+"localId": "280",
+"name": "Charizard ex"
+},
+{
+"id": "A1-281",
+"localId": "281",
+"name": "Pikachu ex"
+},
+{
+"id": "A1-284",
+"localId": "284",
+"name": "Charizard ex"
+},
+{
+"id": "A1-285",
+"localId": "285",
+"name": "Pikachu ex"
+},
+{
+"id": "swsh12.5gg-GG30",
+"localId": "GG30",
+"name": "Pikachu"
+},
+{
+"id": "swsh12.5gg-GG69",
+"localId": "GG69",
+"name": "Giratina VSTAR"
+}
+],
+"https://api.tcgdex.net/v2/en/sets": [
+{
+"id": "base1",
+"name": "Base Set",
+"cardCount": {
+"total": 102,
+"official": 102
+}
+},
+{
+"id": "base2",
+"name": "Jungle",
+"cardCount": {
+"total": 64,
+"official": 64
+}
+},
+{
+"id": "swsh3",
+"name": "Darkness Ablaze",
+"cardCount": {
+"total": 201,
+"official": 189
+}
+},
+{
+"id": "swsh7",
+"name": "Evolving Skies",
+"cardCount": {
+"total": 237,
+"official": 203
+}
+},
+{
+"id": "swsh12.5gg",
+"name": "Crown Zenith Galarian Gallery",
+"cardCount": {
+"total": 70,
+"official": 70
+}
+},
+{
+"id": "sv03.5",
+"name": "151",
+"cardCount": {
+"total": 207,
+"official": 165
+}
+},
+{
+"id": "A1",
+"name": "Genetic Apex",
+"cardCount": {
+"total": 286,
+"official": 226
+}
+},
+{
+"id": "sv08.5",
+"name": "Prismatic Evolutions",
+"cardCount": {
+"total": 180,
+"official": 131
+}
+}
+],
+"https://api.tcgdex.net/v2/en/cards/base1-4": {
+"id": "base1-4",
+"localId": "4",
+"name": "Charizard",
+"image": "https://assets.tcgdex.net/en/base/base1/4",
+"set": {
+"cardCount": {
+"official": 102,
+"total": 102
+},
+"id": "base1",
+"logo": "https://assets.tcgdex.net/en/base/base1/logo",
+"name": "Base Set"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:33:53.987Z",
+"holofoil": {
+"productId": 42382,
+"lowPrice": 490,
+"midPrice": 600,
+"highPrice": 3499.1,
+"marketPrice": 1019.67,
+"directLowPrice": 500
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-006": {
+"id": "sv03.5-006",
+"localId": "006",
+"name": "Charizard ex",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/006",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:06.764Z",
+"holofoil": {
+"productId": 502558,
+"lowPrice": 5.49,
+"midPrice": 9.15,
+"highPrice": 9999,
+"marketPrice": 8.2,
+"directLowPrice": 8.44
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-007": {
+"id": "sv03.5-007",
+"localId": "007",
+"name": "Squirtle",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/007",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:38.411Z",
+"reverse-holofoil": {
+"productId": 502548,
+"lowPrice": 0.12,
+"midPrice": 0.48,
+"highPrice": 96.95,
+"marketPrice": 0.48,
+"directLowPrice": null
+},
+"normal": {
+"productId": 502548,
+"lowPrice": 0.1,
+"midPrice": 0.27,
+"highPrice": 17.77,
+"marketPrice": 0.25,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base2-10": {
+"id": "base2-10",
+"localId": "10",
+"name": "Scyther",
+"image": "https://assets.tcgdex.net/en/base/base2/10",
+"set": {
+"cardCount": {
+"official": 64,
+"total": 64
+},
+"id": "base2",
+"logo": "https://assets.tcgdex.net/en/base/base2/logo",
+"name": "Jungle",
+"symbol": "https://assets.tcgdex.net/univ/base/base2/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:24.107Z",
+"1st-edition-holofoil": {
+"productId": 45121,
+"lowPrice": 111.93,
+"midPrice": 167.5,
+"highPrice": 1484.97,
+"marketPrice": 204.19,
+"directLowPrice": null
+},
+"unlimited-holofoil": {
+"productId": 45121,
+"lowPrice": 32,
+"midPrice": 52.99,
+"highPrice": 9999,
+"marketPrice": 57.39,
+"directLowPrice": 69.97
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh3-19": {
+"id": "swsh3-19",
+"localId": "19",
+"name": "Charizard V",
+"image": "https://assets.tcgdex.net/en/swsh/swsh3/19",
+"set": {
+"cardCount": {
+"official": 189,
+"total": 201
+},
+"id": "swsh3",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh3/logo",
+"name": "Darkness Ablaze",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh3/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.178Z",
+"holofoil": {
+"productId": 219232,
+"lowPrice": 5.75,
+"midPrice": 9.99,
+"highPrice": 9999,
+"marketPrice": 9.54,
+"directLowPrice": 10.39
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh3-20": {
+"id": "swsh3-20",
+"localId": "20",
+"name": "Charizard VMAX",
+"image": "https://assets.tcgdex.net/en/swsh/swsh3/20",
+"set": {
+"cardCount": {
+"official": 189,
+"total": 201
+},
+"id": "swsh3",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh3/logo",
+"name": "Darkness Ablaze",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh3/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:36.669Z",
+"holofoil": {
+"productId": 219233,
+"lowPrice": 30,
+"midPrice": 42.58,
+"highPrice": 529.76,
+"marketPrice": 37.55,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-025": {
+"id": "sv03.5-025",
+"localId": "025",
+"name": "Pikachu",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/025",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:06.764Z",
+"reverse-holofoil": {
+"productId": 517033,
+"lowPrice": 0.2,
+"midPrice": 0.75,
+"highPrice": 75,
+"marketPrice": 0.61,
+"directLowPrice": null
+},
+"normal": {
+"productId": 517033,
+"lowPrice": 0.05,
+"midPrice": 0.29,
+"highPrice": 19.56,
+"marketPrice": 0.28,
+"directLowPrice": 0.15
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base2-26": {
+"id": "base2-26",
+"localId": "26",
+"name": "Scyther",
+"image": "https://assets.tcgdex.net/en/base/base2/26",
+"set": {
+"cardCount": {
+"official": 64,
+"total": 64
+},
+"id": "base2",
+"logo": "https://assets.tcgdex.net/en/base/base2/logo",
+"name": "Jungle",
+"symbol": "https://assets.tcgdex.net/univ/base/base2/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:24.107Z",
+"1st-edition": {
+"productId": 106988,
+"lowPrice": 16.95,
+"midPrice": 23,
+"highPrice": 9999,
+"marketPrice": 30.61,
+"directLowPrice": 299.25
+},
+"unlimited": {
+"productId": 106988,
+"lowPrice": 5.51,
+"midPrice": 13,
+"highPrice": 100,
+"marketPrice": 15.06,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv08.5-028": {
+"id": "sv08.5-028",
+"localId": "028",
+"name": "Pikachu ex",
+"image": "https://assets.tcgdex.net/en/sv/sv08.5/028",
+"set": {
+"cardCount": {
+"official": 131,
+"total": 180
+},
+"id": "sv08.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv08.5/logo",
+"name": "Prismatic Evolutions"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:39.131Z",
+"holofoil": {
+"productId": 610383,
+"lowPrice": 0.9,
+"midPrice": 2,
+"highPrice": 28.25,
+"marketPrice": 1.36,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-49": {
+"id": "swsh7-49",
+"localId": "49",
+"name": "Pikachu",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/49",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:37.202Z",
+"normal": {
+"productId": 246881,
+"lowPrice": 0.1,
+"midPrice": 0.35,
+"highPrice": 18.2,
+"marketPrice": 0.33,
+"directLowPrice": 0.15
+},
+"reverse-holofoil": {
+"productId": 246881,
+"lowPrice": 0.13,
+"midPrice": 1.29,
+"highPrice": 49.99,
+"marketPrice": 1.32,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base1-58": {
+"id": "base1-58",
+"localId": "58",
+"name": "Pikachu",
+"image": "https://assets.tcgdex.net/en/base/base1/58",
+"set": {
+"cardCount": {
+"official": 102,
+"total": 102
+},
+"id": "base1",
+"logo": "https://assets.tcgdex.net/en/base/base1/logo",
+"name": "Base Set"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:33:53.987Z",
+"normal": {
+"productId": 42402,
+"lowPrice": 1.88,
+"midPrice": 5.45,
+"highPrice": 1000,
+"marketPrice": 5.67,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv08.5-059": {
+"id": "sv08.5-059",
+"localId": "059",
+"name": "Umbreon",
+"image": "https://assets.tcgdex.net/en/sv/sv08.5/059",
+"set": {
+"cardCount": {
+"official": 131,
+"total": 180
+},
+"id": "sv08.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv08.5/logo",
+"name": "Prismatic Evolutions"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:07.428Z",
+"holofoil": {
+"productId": 610414,
+"lowPrice": 0.01,
+"midPrice": 0.4,
+"highPrice": 100,
+"marketPrice": 0.35,
+"directLowPrice": 0.33
+},
+"reverse-holofoil": {
+"productId": 610414,
+"lowPrice": 0.11,
+"midPrice": 0.56,
+"highPrice": 30,
+"marketPrice": 0.5,
+"directLowPrice": 0.32
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base2-60": {
+"id": "base2-60",
+"localId": "60",
+"name": "Pikachu",
+"image": "https://assets.tcgdex.net/en/base/base2/60",
+"set": {
+"cardCount": {
+"official": 64,
+"total": 64
+},
+"id": "base2",
+"logo": "https://assets.tcgdex.net/en/base/base2/logo",
+"name": "Jungle",
+"symbol": "https://assets.tcgdex.net/univ/base/base2/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:24.107Z",
+"1st-edition": {
+"productId": 45163,
+"lowPrice": 16.41,
+"midPrice": 30.42,
+"highPrice": 9999,
+"marketPrice": 28.16,
+"directLowPrice": 29.93
+},
+"unlimited": {
+"productId": 45163,
+"lowPrice": 0.5,
+"midPrice": 4.85,
+"highPrice": 149,
+"marketPrice": 4.99,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv08.5-060": {
+"id": "sv08.5-060",
+"localId": "060",
+"name": "Umbreon ex",
+"image": "https://assets.tcgdex.net/en/sv/sv08.5/060",
+"set": {
+"cardCount": {
+"official": 131,
+"total": 180
+},
+"id": "sv08.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv08.5/logo",
+"name": "Prismatic Evolutions"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:39.131Z",
+"holofoil": {
+"productId": 610415,
+"lowPrice": 4.2,
+"midPrice": 7.1,
+"highPrice": 5000,
+"marketPrice": 5.76,
+"directLowPrice": 5.76
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base1-63": {
+"id": "base1-63",
+"localId": "63",
+"name": "Squirtle",
+"image": "https://assets.tcgdex.net/en/base/base1/63",
+"set": {
+"cardCount": {
+"official": 102,
+"total": 102
+},
+"id": "base1",
+"logo": "https://assets.tcgdex.net/en/base/base1/logo",
+"name": "Base Set"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:33:53.987Z",
+"normal": {
+"productId": 42408,
+"lowPrice": 0.98,
+"midPrice": 4.5,
+"highPrice": 100,
+"marketPrice": 5.76,
+"directLowPrice": 14.96
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base1-90": {
+"id": "base1-90",
+"localId": "90",
+"name": "Super Potion",
+"image": "https://assets.tcgdex.net/en/base/base1/90",
+"set": {
+"cardCount": {
+"official": 102,
+"total": 102
+},
+"id": "base1",
+"logo": "https://assets.tcgdex.net/en/base/base1/logo",
+"name": "Base Set"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:33:53.987Z",
+"normal": {
+"productId": 42434,
+"lowPrice": 0.06,
+"midPrice": 0.34,
+"highPrice": 40,
+"marketPrice": 0.33,
+"directLowPrice": 0.33
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/base1-94": {
+"id": "base1-94",
+"localId": "94",
+"name": "Potion",
+"image": "https://assets.tcgdex.net/en/base/base1/94",
+"set": {
+"cardCount": {
+"official": 102,
+"total": 102
+},
+"id": "base1",
+"logo": "https://assets.tcgdex.net/en/base/base1/logo",
+"name": "Base Set"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:33:53.987Z",
+"normal": {
+"productId": 42438,
+"lowPrice": 0.05,
+"midPrice": 0.28,
+"highPrice": 15.26,
+"marketPrice": 0.28,
+"directLowPrice": 0.15
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-94": {
+"id": "swsh7-94",
+"localId": "94",
+"name": "Umbreon V",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/94",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.682Z",
+"holofoil": {
+"productId": 246716,
+"lowPrice": 5.99,
+"midPrice": 9.99,
+"highPrice": 274.99,
+"marketPrice": 9.26,
+"directLowPrice": 12.83
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-95": {
+"id": "swsh7-95",
+"localId": "95",
+"name": "Umbreon VMAX",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/95",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.682Z",
+"holofoil": {
+"productId": 246720,
+"lowPrice": 22.99,
+"midPrice": 29.95,
+"highPrice": 244.83,
+"marketPrice": 26.13,
+"directLowPrice": 30.74
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-123": {
+"id": "sv03.5-123",
+"localId": "123",
+"name": "Scyther",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/123",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:06.764Z",
+"reverse-holofoil": {
+"productId": 516686,
+"lowPrice": 0.48,
+"midPrice": 1.48,
+"highPrice": 100,
+"marketPrice": 1.23,
+"directLowPrice": 1.63
+},
+"normal": {
+"productId": 516686,
+"lowPrice": 0.02,
+"midPrice": 0.25,
+"highPrice": 19.56,
+"marketPrice": 0.24,
+"directLowPrice": 0.12
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv08.5-161": {
+"id": "sv08.5-161",
+"localId": "161",
+"name": "Umbreon ex",
+"image": "https://assets.tcgdex.net/en/sv/sv08.5/161",
+"set": {
+"cardCount": {
+"official": 131,
+"total": 180
+},
+"id": "sv08.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv08.5/logo",
+"name": "Prismatic Evolutions"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:39.131Z",
+"holofoil": {
+"productId": 610516,
+"lowPrice": 900,
+"midPrice": 1125.92,
+"highPrice": 5000,
+"marketPrice": 1011.54,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-170": {
+"id": "sv03.5-170",
+"localId": "170",
+"name": "Squirtle",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/170",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:06.764Z",
+"holofoil": {
+"productId": 502549,
+"lowPrice": 69.95,
+"midPrice": 85.55,
+"highPrice": 952.09,
+"marketPrice": 79.44,
+"directLowPrice": 77.31
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-173": {
+"id": "sv03.5-173",
+"localId": "173",
+"name": "Pikachu",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/173",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:06.764Z",
+"holofoil": {
+"productId": 513721,
+"lowPrice": 42.81,
+"midPrice": 58.6,
+"highPrice": 10000,
+"marketPrice": 51.55,
+"directLowPrice": 59.98
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv08.5-179": {
+"id": "sv08.5-179",
+"localId": "179",
+"name": "Pikachu ex",
+"image": "https://assets.tcgdex.net/en/sv/sv08.5/179",
+"set": {
+"cardCount": {
+"official": 131,
+"total": 180
+},
+"id": "sv08.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv08.5/logo",
+"name": "Prismatic Evolutions"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:07.428Z",
+"holofoil": {
+"productId": 610534,
+"lowPrice": 38.1,
+"midPrice": 46.36,
+"highPrice": 587.87,
+"marketPrice": 40.03,
+"directLowPrice": null
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-183": {
+"id": "sv03.5-183",
+"localId": "183",
+"name": "Charizard ex",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/183",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:38.411Z",
+"holofoil": {
+"productId": 517017,
+"lowPrice": 24.85,
+"midPrice": 35.49,
+"highPrice": 250,
+"marketPrice": 29.81,
+"directLowPrice": 30.18
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-188": {
+"id": "swsh7-188",
+"localId": "188",
+"name": "Umbreon V",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/188",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.682Z",
+"holofoil": {
+"productId": 246717,
+"lowPrice": 50.74,
+"midPrice": 70.37,
+"highPrice": 396.46,
+"marketPrice": 64.61,
+"directLowPrice": 65.9
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-189": {
+"id": "swsh7-189",
+"localId": "189",
+"name": "Umbreon V",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/189",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.682Z",
+"holofoil": {
+"productId": 246719,
+"lowPrice": 324.67,
+"midPrice": 388.53,
+"highPrice": 9999,
+"marketPrice": 362.96,
+"directLowPrice": 371.24
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/sv03.5-199": {
+"id": "sv03.5-199",
+"localId": "199",
+"name": "Charizard ex",
+"image": "https://assets.tcgdex.net/en/sv/sv03.5/199",
+"set": {
+"cardCount": {
+"official": 165,
+"total": 207
+},
+"id": "sv03.5",
+"logo": "https://assets.tcgdex.net/en/sv/sv03.5/logo",
+"name": "151",
+"symbol": "https://assets.tcgdex.net/univ/sv/sv03.5/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:38.411Z",
+"holofoil": {
+"productId": 517045,
+"lowPrice": 240,
+"midPrice": 339.54,
+"highPrice": 10000,
+"marketPrice": 305.08,
+"directLowPrice": 265
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-214": {
+"id": "swsh7-214",
+"localId": "214",
+"name": "Umbreon VMAX",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/214",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T17:04:37.202Z",
+"holofoil": {
+"productId": 246722,
+"lowPrice": 69.99,
+"midPrice": 85.63,
+"highPrice": 149.99,
+"marketPrice": 77.62,
+"directLowPrice": 89.99
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh7-215": {
+"id": "swsh7-215",
+"localId": "215",
+"name": "Umbreon VMAX",
+"image": "https://assets.tcgdex.net/en/swsh/swsh7/215",
+"set": {
+"cardCount": {
+"official": 203,
+"total": 237
+},
+"id": "swsh7",
+"logo": "https://assets.tcgdex.net/en/swsh/swsh7/logo",
+"name": "Evolving Skies",
+"symbol": "https://assets.tcgdex.net/univ/swsh/swsh7/symbol"
+},
+"pricing": {
+"tcgplayer": {
+"unit": "USD",
+"updated": "2026-12-25T14:34:05.682Z",
+"holofoil": {
+"productId": 246723,
+"lowPrice": 1499,
+"midPrice": 2134,
+"highPrice": 6000,
+"marketPrice": 2051.14,
+"directLowPrice": 1750
+}
+}
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh12.5gg-GG30": {
+"id": "swsh12.5gg-GG30",
+"localId": "GG30",
+"name": "Pikachu",
+"image": null,
+"set": {
+"cardCount": {
+"official": 70,
+"total": 70
+},
+"id": "swsh12.5gg",
+"name": "Crown Zenith Galarian Gallery"
+},
+"pricing": {
+"tcgplayer": null
+}
+},
+"https://api.tcgdex.net/v2/en/cards/swsh12.5gg-GG69": {
+"id": "swsh12.5gg-GG69",
+"localId": "GG69",
+"name": "Giratina VSTAR",
+"image": null,
+"set": {
+"cardCount": {
+"official": 70,
+"total": 70
+},
+"id": "swsh12.5gg",
+"name": "Crown Zenith Galarian Gallery"
+},
+"pricing": {
+"tcgplayer": null
+}
+},
+"https://api.scryfall.com/catalog/card-names": {
+"data": [
+"Black Lotus",
+"Ragavan, Nimble Pilferer",
+"Lightning Bolt",
+"Mouse",
+"Counterspell"
+]
+},
+"https://api.scryfall.com/sets": {
+"data": [
+{
+"code": "tmh2",
+"name": "Modern Horizons 2 Tokens",
+"set_type": "token",
+"digital": false
+},
+{
+"code": "mh2",
+"name": "Modern Horizons 2",
+"set_type": "draft_innovation",
+"digital": false
+},
+{
+"code": "2ed",
+"name": "Unlimited Edition",
+"set_type": "core",
+"digital": false
+},
+{
+"code": "leb",
+"name": "Limited Edition Beta",
+"set_type": "core",
+"digital": false
+},
+{
+"code": "lea",
+"name": "Limited Edition Alpha",
+"set_type": "core",
+"digital": false
+}
+]
+},
+"!\"Black Lotus\" lang:en game:paper": {
+"has_more": false,
+"data": [
+{
+"id": "4a2e428c-dd25-484c-bbc8-2d6ce10ef42c",
+"name": "Black Lotus",
+"set_name": "Unlimited Edition",
+"collector_number": "233",
+"prices": {
+"usd": "22549.99",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "14209.50",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 8989,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/4/a/4a2e428c-dd25-484c-bbc8-2d6ce10ef42c.jpg?1783948539"
+}
+},
+{
+"id": "b3a69a1c-c80f-4413-a6fd-ae54cabbce28",
+"name": "Black Lotus",
+"set_name": "Limited Edition Beta",
+"collector_number": "233",
+"prices": {
+"usd": null,
+"usd_foil": null,
+"usd_etched": null,
+"eur": "22454.09",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 8687,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/b/3/b3a69a1c-c80f-4413-a6fd-ae54cabbce28.jpg?1783948607"
+}
+},
+{
+"id": "b0faa7f2-b547-42c4-a810-839da50dadfe",
+"name": "Black Lotus",
+"set_name": "Limited Edition Alpha",
+"collector_number": "232",
+"prices": {
+"usd": null,
+"usd_foil": null,
+"usd_etched": null,
+"eur": "33768.47",
+"eur_foil": null,
+"tix": "491.06"
+},
+"tcgplayer_id": 1042,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg?1783948669"
+}
+}
+]
+},
+"!\"Black Lotus\" lang:en game:paper set:2ed": {
+"has_more": false,
+"data": [
+{
+"id": "4a2e428c-dd25-484c-bbc8-2d6ce10ef42c",
+"name": "Black Lotus",
+"set_name": "Unlimited Edition",
+"collector_number": "233",
+"prices": {
+"usd": "22549.99",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "14209.50",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 8989,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/4/a/4a2e428c-dd25-484c-bbc8-2d6ce10ef42c.jpg?1783948539"
+}
+}
+]
+},
+"!\"Lightning Bolt\" lang:en game:paper set:lea": {
+"has_more": false,
+"data": [
+{
+"id": "d573ef03-4730-45aa-93dd-e45ac1dbaf4a",
+"name": "Lightning Bolt",
+"set_name": "Limited Edition Alpha",
+"collector_number": "161",
+"prices": {
+"usd": "630.00",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "375.46",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 1174,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/d/5/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg?1783948684"
+}
+}
+]
+},
+"!\"Ragavan, Nimble Pilferer\" lang:en game:paper set:mh2": {
+"has_more": false,
+"data": [
+{
+"id": "a9738cda-adb1-47fb-9f4c-ecd930228c4d",
+"name": "Ragavan, Nimble Pilferer",
+"set_name": "Modern Horizons 2",
+"collector_number": "138",
+"prices": {
+"usd": "37.35",
+"usd_foil": "54.63",
+"usd_etched": null,
+"eur": "35.62",
+"eur_foil": "49.26",
+"tix": "5.70"
+},
+"tcgplayer_id": 239857,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835"
+}
+},
+{
+"id": "b3e685f9-cc0f-4dc6-98dc-4727944de445",
+"name": "Ragavan, Nimble Pilferer",
+"set_name": "Modern Horizons 2",
+"collector_number": "315",
+"prices": {
+"usd": "45.07",
+"usd_foil": "92.54",
+"usd_etched": null,
+"eur": "41.45",
+"eur_foil": "85.55",
+"tix": null
+},
+"tcgplayer_id": 240300,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/b/3/b3e685f9-cc0f-4dc6-98dc-4727944de445.jpg?1783926769"
+}
+}
+]
+},
+"!\"Lightning Bolt\" lang:en game:paper": {
+"has_more": false,
+"data": [
+{
+"id": "f58dba4f-1abb-47a3-a684-29c32bab95c0",
+"name": "Emeritus of Conflict // Lightning Bolt",
+"set_name": "Secrets of Strixhaven",
+"collector_number": "113",
+"prices": {
+"usd": "1.62",
+"usd_foil": "2.46",
+"usd_etched": null,
+"eur": "1.67",
+"eur_foil": "2.39",
+"tix": "0.21"
+},
+"tcgplayer_id": 688661,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/f/5/f58dba4f-1abb-47a3-a684-29c32bab95c0.jpg?1783903670"
+}
+},
+{
+"id": "699c0207-901e-4fe9-b22d-1f6cb994a1f2",
+"name": "Emeritus of Conflict // Lightning Bolt",
+"set_name": "Secrets of Strixhaven Promos",
+"collector_number": "113p",
+"prices": {
+"usd": "2.77",
+"usd_foil": "3.20",
+"usd_etched": null,
+"eur": "1.19",
+"eur_foil": "2.06",
+"tix": null
+},
+"tcgplayer_id": 689850,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/6/9/699c0207-901e-4fe9-b22d-1f6cb994a1f2.jpg?1783903545"
+}
+},
+{
+"id": "f11b8d24-375d-40dc-8497-c1ee779e156a",
+"name": "Emeritus of Conflict // Lightning Bolt",
+"set_name": "Secrets of Strixhaven",
+"collector_number": "332",
+"prices": {
+"usd": "3.06",
+"usd_foil": "3.00",
+"usd_etched": null,
+"eur": "2.52",
+"eur_foil": "3.34",
+"tix": "0.30"
+},
+"tcgplayer_id": 688662,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/f/1/f11b8d24-375d-40dc-8497-c1ee779e156a.jpg?1783903593"
+}
+},
+{
+"id": "7673784e-db4b-43a1-8d55-1bb9fc1e284f",
+"name": "Lightning Bolt",
+"set_name": "Marvel Super Heroes Commander",
+"collector_number": "806",
+"prices": {
+"usd": "0.83",
+"usd_foil": "4.31",
+"usd_etched": null,
+"eur": "2.36",
+"eur_foil": "2.29",
+"tix": "0.02"
+},
+"tcgplayer_id": 697344,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg?1783903008"
+}
+},
+{
+"id": "77c6fa74-5543-42ac-9ead-0e890b188e99",
+"name": "Lightning Bolt",
+"set_name": "Ravnica: Clue Edition",
+"collector_number": "141",
+"prices": {
+"usd": "1.68",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "1.85",
+"eur_foil": null,
+"tix": "0.02"
+},
+"tcgplayer_id": 534658,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/7/7/77c6fa74-5543-42ac-9ead-0e890b188e99.jpg?1783912538"
+}
+},
+{
+"id": "f29ba16f-c8fb-42fe-aabf-87089cb214a7",
+"name": "Lightning Bolt",
+"set_name": "Double Masters 2022",
+"collector_number": "117",
+"prices": {
+"usd": "2.61",
+"usd_foil": "2.06",
+"usd_etched": null,
+"eur": "1.45",
+"eur_foil": "2.03",
+"tix": "0.93"
+},
+"tcgplayer_id": 276484,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/f/2/f29ba16f-c8fb-42fe-aabf-87089cb214a7.jpg?1783921885"
+}
+},
+{
+"id": "ae5f9fb1-5a55-4db3-98a1-2628e3598c18",
+"name": "Lightning Bolt",
+"set_name": "Commander Legends: Battle for Baldur's Gate",
+"collector_number": "187",
+"prices": {
+"usd": "1.00",
+"usd_foil": "2.95",
+"usd_etched": null,
+"eur": "1.66",
+"eur_foil": "1.82",
+"tix": null
+},
+"tcgplayer_id": 267051,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/a/e/ae5f9fb1-5a55-4db3-98a1-2628e3598c18.jpg?1783922736"
+}
+},
+{
+"id": "ce711943-c1a1-43a0-8b89-8d169cfb8e06",
+"name": "Lightning Bolt",
+"set_name": "Jumpstart",
+"collector_number": "342",
+"prices": {
+"usd": "1.58",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "1.61",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 216484,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/c/e/ce711943-c1a1-43a0-8b89-8d169cfb8e06.jpg?1783930384"
+}
+},
+{
+"id": "e3285e6b-3e79-4d7c-bf96-d920f973b122",
+"name": "Lightning Bolt",
+"set_name": "Masters 25",
+"collector_number": "141",
+"prices": {
+"usd": "1.29",
+"usd_foil": "2.26",
+"usd_etched": null,
+"eur": "1.97",
+"eur_foil": "3.34",
+"tix": "0.32"
+},
+"tcgplayer_id": 161480,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/e/3/e3285e6b-3e79-4d7c-bf96-d920f973b122.jpg?1783935143"
+}
+},
+{
+"id": "ccee0b4c-0cb0-4c0f-8ddc-bc74b8b97273",
+"name": "Lightning Bolt",
+"set_name": "Archenemy: Nicol Bolas",
+"collector_number": "54",
+"prices": {
+"usd": "1.50",
+"usd_foil": null,
+"usd_etched": null,
+"eur": "1.60",
+"eur_foil": null,
+"tix": null
+},
+"tcgplayer_id": 132266,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/c/c/ccee0b4c-0cb0-4c0f-8ddc-bc74b8b97273.jpg?1783936148"
+}
+},
+{
+"id": "677da834-7f4a-4f60-9151-de7ddcf29622",
+"name": "Lightning Bolt",
+"set_name": "Modern Masters 2015",
+"collector_number": "122",
+"prices": {
+"usd": "0.94",
+"usd_foil": "1.93",
+"usd_etched": null,
+"eur": "1.98",
+"eur_foil": "2.20",
+"tix": "0.25"
+},
+"tcgplayer_id": 98503,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/6/7/677da834-7f4a-4f60-9151-de7ddcf29622.jpg?1783938404"
+}
+},
+{
+"id": "e768c957-3a1f-42f5-853a-96942f645df5",
+"name": "Lightning Bolt",
+"set_name": "Magic 2011",
+"collector_number": "149",
+"prices": {
+"usd": "0.80",
+"usd_foil": "5.50",
+"usd_etched": null,
+"eur": "1.42",
+"eur_foil": "4.12",
+"tix": "0.20"
+},
+"tcgplayer_id": 35427,
+"image_uris": {
+"small": "https://cards.scryfall.io/small/front/e/7/e768c957-3a1f-42f5-853a-96942f645df5.jpg?1783941805"
+}
+}
+]
+},
+"https://db.ygoprodeck.com/api/v7/cardinfo.php": {
+"data": [
+{
+"name": "Ash Blossom & Joyous Spring",
+"card_sets": [
+{
+"set_name": "Duel Devastator",
+"set_code": "DUDE-EN003",
+"set_rarity": "Ultra Rare",
+"set_rarity_code": "(UR)",
+"set_price": "31.5"
+},
+{
+"set_name": "25th Anniversary Rarity Collection",
+"set_code": "RA01-EN008",
+"set_rarity": "Collector's Rare",
+"set_price": "0"
+},
+{
+"set_name": "25th Anniversary Rarity Collection",
+"set_code": "RA01-EN008",
+"set_rarity": "Platinum Secret Rare",
+"set_price": "0"
+},
+{
+"set_name": "25th Anniversary Rarity Collection",
+"set_code": "RA01-EN008",
+"set_rarity": "Quarter Century Secret Rare",
+"set_price": "0"
+},
+{
+"set_name": "25th Anniversary Rarity Collection",
+"set_code": "RA01-EN008",
+"set_rarity": "Secret Rare",
+"set_price": "0"
+},
+{
+"set_name": "25th Anniversary Rarity Collection",
+"set_code": "RA01-EN008",
+"set_rarity": "Super Rare",
+"set_price": "0"
+}
+],
+"card_images": [
+{
+"image_url_small": "https://images.ygoprodeck.com/images/cards_small/14558128.jpg"
+}
+]
+},
+{
+"name": "Blue-Eyes White Dragon",
+"card_sets": [
+{
+"set_name": "Legend of Blue Eyes White Dragon",
+"set_code": "LOB-001",
+"set_rarity": "Ultra Rare",
+"set_rarity_code": "(UR)",
+"set_price": "62.15"
+},
+{
+"set_name": "Starter Deck: Kaiba",
+"set_code": "SDK-001",
+"set_rarity": "Ultra Rare",
+"set_rarity_code": "(UR)",
+"set_price": "25.6"
+}
+],
+"card_images": [
+{
+"image_url_small": "https://images.ygoprodeck.com/images/cards_small/89631141.jpg"
+}
+]
+},
+{
+"name": "Dark Magician",
+"card_sets": [
+{
+"set_name": "Legend of Blue Eyes White Dragon",
+"set_code": "LOB-005",
+"set_rarity": "Ultra Rare",
+"set_rarity_code": "(UR)",
+"set_price": "46.71"
+},
+{
+"set_name": "Starter Deck: Yugi",
+"set_code": "SDY-006",
+"set_rarity": "Ultra Rare",
+"set_rarity_code": "(UR)",
+"set_price": "9.96"
+}
+],
+"card_images": [
+{
+"image_url_small": "https://images.ygoprodeck.com/images/cards_small/46986414.jpg"
+}
+]
+}
+]
+}
+}

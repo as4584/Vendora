@@ -76,7 +76,7 @@ function item(overrides: Partial<api.InventoryItem> = {}): api.InventoryItem {
 async function renderLoaded(overrides: Partial<api.InventoryItem> = {}) {
   mockedApi.getItem.mockResolvedValueOnce(item(overrides));
   const screen = render(<EditItemScreen />);
-  await screen.findByText('Edit Item');
+  await screen.findByText('Photos');
   return screen;
 }
 
@@ -104,9 +104,8 @@ describe('edit inventory screen', () => {
     expect(mockedApi.getItem).toHaveBeenCalledWith('item-1');
     expect(screen.getByLabelText('Item Name').props.value).toBe('Loaded Item');
     expect(screen.getByLabelText('Brand').props.value).toBe('Acme');
-    expect(screen.getByLabelText('UPC or Barcode').props.value).toBe('123');
-    fireEvent.press(screen.getByText(/Back/));
-    expect(mockBack).toHaveBeenCalled();
+    expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('123');
+    expect(screen.queryByText(/Back/)).toBeNull();
   });
 
   it('exits safely for a missing item ID or a failed item request', async () => {
@@ -116,7 +115,7 @@ describe('edit inventory screen', () => {
       expect(alertSpy).toHaveBeenCalledWith('Error', 'This item link is missing an inventory ID.'),
     );
     expect(mockBack).toHaveBeenCalled();
-    await missingScreen.findByText('Edit Item');
+    await missingScreen.findByText('Photos');
     fireEvent.press(missingScreen.getByText(/Save Changes/));
     expect(mockedApi.updateItem).not.toHaveBeenCalled();
     missingScreen.unmount();
@@ -139,7 +138,7 @@ describe('edit inventory screen', () => {
     fireEvent.changeText(screen.getByLabelText('Brand'), '  Updated Brand  ');
     fireEvent.changeText(screen.getByLabelText('Category'), 'electronics');
     fireEvent.changeText(screen.getByLabelText('SKU'), ' NEW-SKU ');
-    fireEvent.changeText(screen.getByLabelText('UPC or Barcode'), ' 999 ');
+    fireEvent.changeText(screen.getByLabelText('Barcode (UPC)'), ' 999 ');
     fireEvent.changeText(screen.getByLabelText('Size'), ' L ');
     fireEvent.changeText(screen.getByLabelText('Color'), ' blue ');
     fireEvent.changeText(screen.getByLabelText('Condition'), ' used ');
@@ -148,13 +147,11 @@ describe('edit inventory screen', () => {
     fireEvent.changeText(screen.getByLabelText('Actual Sell Price'), ' 20 ');
     fireEvent.changeText(screen.getByLabelText('Platform'), ' eBay ');
     fireEvent.press(screen.getByLabelText('Increase quantity'));
-    fireEvent.press(screen.getByLabelText('Decrease quantity'));
     fireEvent.press(screen.getByText(/Save Changes/));
 
     await waitFor(() => expect(mockedApi.updateItem).toHaveBeenCalledTimes(1));
     expect(mockedApi.updateItem).toHaveBeenCalledWith('item-1', {
       name: 'Updated Item',
-      category: 'electronics',
       sku: 'NEW-SKU',
       upc: '999',
       size: 'L',
@@ -164,13 +161,49 @@ describe('edit inventory screen', () => {
       expected_sell_price: '22',
       actual_sell_price: '20',
       platform: 'eBay',
-      quantity: 2,
+      quantity: 3,
       expected_quantity: 2,
+      client_request_id: expect.any(String),
       custom_attributes: { brand: 'Updated Brand' },
     });
     const actions = alertSpy.mock.calls.at(-1)?.[2];
     actions[0].onPress();
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('sends nothing it was not asked to change', async () => {
+    const screen = await renderLoaded({ photo_front_url: null, photo_back_url: null, category: 'clothing', custom_attributes: null, quantity: 7 });
+    // Clothing without sizes still has a plain count, and saving must not clear it.
+    expect(screen.getByLabelText('Increase quantity')).toBeTruthy();
+    fireEvent.press(screen.getByText(/Save Changes/));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Updated', 'Item changes saved', expect.any(Array)));
+    expect(mockedApi.updateItem).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText('Buy Price'), '');
+    fireEvent.changeText(screen.getByLabelText('New Size'), 'M');
+    fireEvent.press(screen.getByLabelText('Add Size'));
+    fireEvent.press(screen.getByText(/Save Changes/));
+    await waitFor(() => expect(mockedApi.updateItem).toHaveBeenCalledTimes(1));
+    // The seven already in stock become the first size.
+    expect(mockedApi.updateItem.mock.calls[0][1]).toEqual({
+      buy_price: null, custom_attributes: { variants: [{ size: 'M', quantity: 7 }] }, expected_variants: [],
+      quantity: 7, expected_quantity: 7, client_request_id: expect.any(String),
+    });
+  });
+
+  it('counts the stock once when only the photo has to be tried again', async () => {
+    const screen = await renderLoaded({ photo_front_url: null, photo_back_url: null });
+    fireEvent.press(screen.getByLabelText('Increase quantity'));
+    picker.launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [{ base64: 'x', uri: 'x' }] } as any);
+    fireEvent.press(screen.getByLabelText(/front photo/));
+    await act(async () => alertSpy.mock.calls.at(-1)?.[2][1].onPress());
+    mockedApi.uploadItemPhotos.mockRejectedValueOnce(new Error('Too big'));
+    fireEvent.press(screen.getByText(/Save Changes/));
+    await waitFor(() => expect(alertSpy).toHaveBeenLastCalledWith("The photo didn't save", 'Everything else did. Too big'));
+    fireEvent.press(screen.getByText(/Save Changes/));
+    await waitFor(() => expect(mockedApi.uploadItemPhotos).toHaveBeenCalledTimes(2));
+    const ids = mockedApi.updateItem.mock.calls.map(([, body]: any) => body.client_request_id);
+    expect(new Set(ids).size).toBe(1);
   });
 
   it('edits clothing variants and derives total quantity', async () => {
@@ -221,7 +254,7 @@ describe('edit inventory screen', () => {
       camera.props.onBarcodeScanned({ data: 'new-upc' });
       camera.props.onBarcodeScanned({ data: 'duplicate-upc' });
     });
-    expect(screen.getByLabelText('UPC or Barcode').props.value).toBe('new-upc');
+    expect(screen.getByLabelText('Barcode (UPC)').props.value).toBe('new-upc');
 
     fireEvent.press(screen.getByText(/Save Changes/));
     await waitFor(() =>
@@ -325,6 +358,7 @@ describe('edit inventory screen', () => {
       ),
     );
 
+    fireEvent.changeText(screen.getByLabelText('Item Name'), 'New name');
     mockedApi.updateItem.mockRejectedValueOnce(new Error('Save unavailable'));
     fireEvent.press(screen.getByText(/Save Changes/));
     await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Error', 'Save unavailable'));

@@ -83,6 +83,7 @@ def get_public_seller_profile(
             {
                 "id": str(item.id),
                 "name": item.name,
+                "photo_front_url": item.photo_thumb,
                 "category": item.category,
                 "size": item.size,
                 "color": item.color,

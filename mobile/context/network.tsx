@@ -9,7 +9,6 @@ import {
   subscribeNetwork,
   subscribeSync,
   getSyncState,
-  clearFailedSyncs,
 } from "../services/offline";
 import { captureSession, isCurrentSession } from "../services/session";
 
@@ -18,7 +17,6 @@ interface NetworkState {
   pending: number; // queued offline writes awaiting sync
   failed: number; // offline writes the server rejected
   lastSync: string | null;
-  dismissFailed: () => void;
 }
 
 const NetworkContext = createContext<NetworkState>({
@@ -26,7 +24,6 @@ const NetworkContext = createContext<NetworkState>({
   pending: 0,
   failed: 0,
   lastSync: null,
-  dismissFailed: () => undefined,
 });
 
 export function NetworkProvider({ children }: { children: React.ReactNode }) {
@@ -66,7 +63,7 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <NetworkContext.Provider
-      value={{ online, pending, failed, lastSync, dismissFailed: () => void clearFailedSyncs().catch(() => undefined) }}
+      value={{ online, pending, failed, lastSync }}
     >
       {children}
     </NetworkContext.Provider>

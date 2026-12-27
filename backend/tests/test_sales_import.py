@@ -1,5 +1,5 @@
 """POST /api/v1/transactions/import/sales — marketplace sales CSVs."""
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 
 from app.models.transaction import Transaction
@@ -35,7 +35,7 @@ def test_detects_columns_and_fee_columns():
 def test_fee_from_net_when_no_fee_columns():
     sales, errors, _ = parse_sales_csv(POSHMARK.encode())
     assert [s["fee"] for s in sales] == [Decimal("8.00"), Decimal("4.95")]
-    assert sales[0]["date"] == datetime(2026, 3, 14, tzinfo=timezone.utc)
+    assert sales[0]["date"] == datetime(2026, 3, 14)  # the shop's own clock
     assert errors == [{"row": 5, "reason": "No sale price."}]
 
 

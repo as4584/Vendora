@@ -1,3 +1,4 @@
+import { replaceSession } from '../services/session';
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as apiMock from '../services/api';
@@ -71,8 +72,10 @@ describe('onboarding gate', () => {
 
 describe('OnboardingScreen', () => {
   it('offers import, scan and batch scan with no skip', async () => {
+    replaceSession('u1');
     (apiMock.listItems as jest.Mock).mockResolvedValue(page([]));
     const s = render(<OnboardingScreen />);
+    fireEvent.press(await s.findByText('Reseller'));
     await s.findByTestId('onboarding-choose');
     expect(s.queryByText(/skip/i)).toBeNull();
     fireEvent.press(s.getByTestId('onboarding-import'));
@@ -81,6 +84,23 @@ describe('OnboardingScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/inventory/add');
     fireEvent.press(s.getByText('Sign out'));
     expect(mockSignOut).toHaveBeenCalled();
+  });
+
+  it('counts units in the ring when prices are absent', async () => {
+    (apiMock.listItems as jest.Mock).mockResolvedValue(page([{ id: 'a', quantity: 7 }]));
+    const s = render(<OnboardingScreen />);
+    await s.findByText('Units counted');
+    expect(s.getAllByText('7')).toHaveLength(2);
+    expect(s.queryByText('$0')).toBeNull();
+  });
+
+  it('counts every unit of a big import, not just the first page', async () => {
+    (apiMock.listItems as jest.Mock).mockResolvedValue(page([{ id: 'a', quantity: 7 }], 497));
+    apiMock.getDashboard = jest.fn().mockResolvedValue({ units_in_stock: 3814, total_inventory_value: '0.00' });
+    const s = render(<OnboardingScreen />);
+    await s.findByTestId('onboarding-done');
+    expect(s.getAllByText('3814').length).toBeGreaterThan(0);
+    expect(s.queryByText('7')).toBeNull();
   });
 
   it('shows what they now have, then opens the dashboard', async () => {

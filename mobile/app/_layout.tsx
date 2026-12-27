@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { AuthProvider, useAuth } from "../context/auth";
 import { NetworkProvider } from "../context/network";
 import { OfflineBanner } from "../components/OfflineBanner";
+import { installWebAlert, WebAlert } from "../components/WebAlert";
 import { Platform } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { BrandIntro, BrandLoader, hasSeenIntro } from "../components/BrandIntro";
@@ -28,7 +29,10 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/build/react-
 initCrashReporting();
 // Off by default on web, which left every visited tab painted behind the open one
 // (the glass theme has see-through screens). Phones already have this on.
-if (Platform.OS === "web") enableScreens(true);
+if (Platform.OS === "web") {
+    installWebAlert();
+    enableScreens(true);
+}
 // Keep the native splash up until our identical-looking branded screen paints.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Navigation theme follows the phone's light/dark setting, painted with our
@@ -134,6 +138,7 @@ export default function RootLayout() {
                         <StatusBar style={IS_LIGHT ? "dark" : "light"} />
                         <OfflineBanner />
                         <RootLayoutNav />
+                        {Platform.OS === "web" && <WebAlert />}
                     </ThemeProvider>
                 </NetworkProvider>
             </AuthProvider>

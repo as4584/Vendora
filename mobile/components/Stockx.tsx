@@ -110,7 +110,7 @@ export function StockxSettingsCard() {
         {state === "loading" ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
         {state === "ready" ? <Pill label="Connected" tone="success" /> : null}
         {state === "disconnected" ? <Pill label="StockX not connected" tone="neutral" /> : null}
-        {state === "unconfigured" ? <Pill label="StockX not configured" tone="warning" /> : null}
+        {state === "unconfigured" ? <Pill label="Coming soon" tone="neutral" /> : null}
       </View>
       <Text style={styles.muted}>Match items to StockX, see market prices, place asks and import StockX sales.</Text>
       {state === "error" ? <Text style={styles.muted}>StockX status is unavailable right now.</Text> : null}
@@ -199,7 +199,7 @@ export function StockxItemCard({ itemId }: { itemId: string }) {
   return (
     <Card style={{ gap: SPACING.sm }}>
       <SectionLabel>StockX</SectionLabel>
-      {state === "unconfigured" ? <Text style={styles.muted}>StockX not configured</Text> : null}
+      {state === "unconfigured" ? <Text style={styles.muted}>StockX coming soon</Text> : null}
       {state === "disconnected" ? <Text style={styles.muted}>StockX not connected. Connect it in Settings.</Text> : null}
       {state === "ready" && data ? (
         <>

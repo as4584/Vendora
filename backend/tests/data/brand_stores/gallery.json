@@ -1,0 +1,140 @@
+[
+  {
+    "title": "G PATCH SWEATPANT FLARE",
+    "handle": "g-patch-sweatpant-flare-black",
+    "vendor": "GALLERY DEPARTMENT LLC",
+    "product_type": "BOTTOMS",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 2,
+        "values": [
+          "BLACK"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 53926510919861,
+        "price": "1295.00",
+        "compare_at_price": null,
+        "title": "XS / BLACK",
+        "option1": "XS",
+        "option2": "BLACK",
+        "available": true
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0057/7408/2148/files/GPATCHSWEATPANTFLARE_SWT0010_BLACK_FRONT.jpg?v=1796226550"
+      }
+    ]
+  },
+  {
+    "title": "G PATCH SWEATPANT FLARE",
+    "handle": "g-patch-sweatpant-flare-various",
+    "vendor": "GALLERY DEPARTMENT LLC",
+    "product_type": "BOTTOMS",
+    "options": [
+      {
+        "name": "Size",
+        "position": 1,
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 2,
+        "values": [
+          "VARIOUS"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 53926997950645,
+        "price": "1295.00",
+        "compare_at_price": null,
+        "title": "XS / VARIOUS",
+        "option1": "XS",
+        "option2": "VARIOUS",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0057/7408/2148/files/G_PATCH_SWEATPANT_FLARE_SWT0010_VARIOUS_FRONT.jpg?v=1796232494"
+      }
+    ]
+  },
+  {
+    "title": "READY DENIM FLARE",
+    "handle": "ready-denim-flare-black",
+    "vendor": "GALLERY DEPARTMENT LLC",
+    "product_type": "BOTTOMS",
+    "options": [
+      {
+        "name": "Waist",
+        "position": 1,
+        "values": [
+          "30",
+          "31",
+          "32",
+          "34",
+          "36"
+        ]
+      },
+      {
+        "name": "Inseam",
+        "position": 2,
+        "values": [
+          "33",
+          "31",
+          "32",
+          "36"
+        ]
+      },
+      {
+        "name": "Color",
+        "position": 3,
+        "values": [
+          "BLACK"
+        ]
+      }
+    ],
+    "variants": [
+      {
+        "id": 53916787474613,
+        "price": "1250.00",
+        "compare_at_price": null,
+        "title": "30 / 33 / BLACK",
+        "option1": "30",
+        "option2": "33",
+        "available": false
+      }
+    ],
+    "images": [
+      {
+        "src": "https://cdn.shopify.com/s/files/1/0057/7408/2148/files/READYDENIMFLARE_DNM0034_BLACK_DETAIL_FRONT.jpg?v=1796086441"
+      }
+    ]
+  }
+]

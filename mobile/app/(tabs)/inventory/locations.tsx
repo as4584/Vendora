@@ -9,7 +9,11 @@ import type { InventoryLabelLayout, StockLocation } from "../../../services/scan
 import { getToken } from "../../../services/api";
 import { errorMessage } from "../../../services/errors";
 import { downloadAndShareRemote } from "../../../utils/fileActions";
+import { STICKERS } from "../../../services/variants";
+import { count } from "../../../utils/count";
 import { COLORS } from "../../../theme/tokens";
+
+const layouts = { large: "big", thermal: "small", sheet: "sheet" } as const;
 
 const MAX_PRINT = 200;
 
@@ -72,15 +76,15 @@ export default function LocationsScreen() {
       {!!note && <Text style={stock.text}>{note}</Text>}
       {form ? (
         <Card style={{ gap: 10 }}>
-          <Text style={stock.title}>{rack ? "Prefix" : "Shelf code"}</Text>
-          <TextInput accessibilityLabel={rack ? "Prefix" : "Shelf code"} style={stock.input}
+          <Text style={stock.title}>{rack ? "Rack name" : "Shelf code"}</Text>
+          <TextInput accessibilityLabel={rack ? "Rack name" : "Shelf code"} style={stock.input}
             autoCapitalize="characters" value={code} onChangeText={setCode} />
           {rack && (
             <>
-              <Text style={stock.text}>Rows (1 to 26)</Text>
-              <TextInput accessibilityLabel="Rows" style={stock.input} value={height} keyboardType="number-pad" onChangeText={setHeight} />
-              <Text style={stock.text}>Columns (1 to 50)</Text>
-              <TextInput accessibilityLabel="Columns" style={stock.input} value={width} keyboardType="number-pad" onChangeText={setWidth} />
+              <Text style={stock.text}>How many rows? (1 to 26)</Text>
+              <TextInput accessibilityLabel="How many rows?" style={stock.input} value={height} keyboardType="number-pad" onChangeText={setHeight} />
+              <Text style={stock.text}>How many across? (1 to 50)</Text>
+              <TextInput accessibilityLabel="How many across?" style={stock.input} value={width} keyboardType="number-pad" onChangeText={setWidth} />
               {valid && <Text style={stock.text}>{prefix}-A1 to {prefix}-{String.fromCharCode(64 + +height)}{width}, {+height * +width} shelves</Text>}
             </>
           )}
@@ -96,10 +100,13 @@ export default function LocationsScreen() {
           {selected.length > 0 && (
             <Card style={{ gap: 8 }}>
               <Text style={stock.title}>{selected.length} selected</Text>
-              {(["large", "thermal", "sheet"] as const).map((id, i) => (
-                <Button key={id} label={["Large 3 x 2", "Thermal", "Sheet"][i]} variant={layout === id ? "primary" : "secondary"}
+              {(["large", "thermal", "sheet"] as const).map(id => {
+                const sticker = STICKERS.find(s => s.id === layouts[id])!;
+                return (
+                <Button key={id} label={`${sticker.name} (${sticker.hint})`} variant={layout === id ? "primary" : "secondary"}
                   onPress={() => setLayout(id)} />
-              ))}
+                );
+              })}
               <Button label="Print labels" loading={busy} onPress={() => void run(print)} />
               <Button label="Clear selection" variant="secondary" onPress={() => setSelected([])} />
             </Card>
@@ -115,7 +122,7 @@ export default function LocationsScreen() {
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${s.code}`} style={{ flex: 1, minHeight: 52 }}
                 onPress={() => router.push({ pathname: "/inventory/location", params: { id: s.id } })}>
                 <Text style={stock.title}>{s.code} {s.name}</Text>
-                <Text style={stock.text}>{s.units} units, {s.products} products</Text>
+                <Text style={stock.text}>{count(s.units, "item")}, {count(s.products, "product")}</Text>
               </Pressable>
             </View>
           ))}

@@ -14,7 +14,10 @@ export type DiscountMode = "amount" | "percent";
 /** Parse a typed money/percent string ("12", "12.5", "12,50") into an integer of 10^-places units. */
 export function parseScaled(value: string | number | null | undefined, places: number): number | null {
   if (value === null || value === undefined) return null;
-  const text = String(value).trim().replace(",", ".");
+  let text = String(value).trim();
+  // "1,250" is $1,250. Percentages use more places, so "8,875" stays 8.875%.
+  if (places === 2 && /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text)) text = text.replace(/,/g, "");
+  text = text.replace(",", ".");
   if (!text) return null;
   const match = /^(\d*)(?:\.(\d*))?$/.exec(text);
   if (!match || (match[1] === "" && (match[2] ?? "") === "")) return null;

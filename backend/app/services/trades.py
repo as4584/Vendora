@@ -22,10 +22,11 @@ from sqlalchemy.orm import Session
 from app.models.inventory import InventoryItem
 from app.models.transaction import OrderPayment, Trade, Transaction
 from app.schemas.trade import TradeCreate, TradeResponse
+from app.services import units
 from app.services.checkout import allocate, cents
 from app.services.customers import get_owned_customer
 from app.services.inventory import deduct_stock, get_available_quantity
-from app.services.invoice import _deduct_variant_quantity, _variant_rows, check_invoice_item_availability
+from app.services.invoice import _deduct_variant_quantity, _variant_rows, check_invoice_item_availability, sold_size
 
 ZERO = Decimal("0.00")
 
@@ -83,12 +84,16 @@ def record_trade(db: Session, user_id, payload: TradeCreate) -> TradeResponse:
         ).order_by(InventoryItem.id).with_for_update().all()
     } if ids else {}
     wanted: dict = {}
+    wanted_sizes: dict = {}
     for g in payload.give:
         if g.item_id not in items:
             raise HTTPException(status_code=404, detail=f"Item {g.item_id} not found")
+        g.size = sold_size(items[g.item_id], g.size)
         wanted[g.item_id] = wanted.get(g.item_id, 0) + g.quantity
         if g.size and _variant_rows(items[g.item_id]):
-            check_invoice_item_availability(items[g.item_id], g.quantity, g.size)
+            key = (g.item_id, g.size.strip().lower())
+            wanted_sizes[key] = wanted_sizes.get(key, 0) + g.quantity
+            check_invoice_item_availability(items[g.item_id], wanted_sizes[key], g.size)
     for item_id, qty in wanted.items():
         available = get_available_quantity(items[item_id])
         if available < qty:
@@ -115,6 +120,7 @@ def record_trade(db: Session, user_id, payload: TradeCreate) -> TradeResponse:
             db.add(txn)
             db.flush()
             item.actual_sell_price = g.value
+            units.sell(db, item, size, g.quantity, txn.id, [])
             if size and _variant_rows(item):
                 _deduct_variant_quantity(item, size, g.quantity)
             deduct_stock(db, item, quantity=g.quantity, event_type="sale", source_type="trade",

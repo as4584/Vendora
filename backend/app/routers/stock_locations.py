@@ -29,6 +29,20 @@ class LevelOut(BaseModel):
     quantity: int
 
 
+class ScanSizeOut(BaseModel):
+    size: str
+    quantity: int
+    codes: list[str]
+
+
+class ScanUnitOut(BaseModel):
+    code: str
+    size_key: str
+    status: str
+
+    model_config = {"from_attributes": True}
+
+
 class ScanItemOut(BaseModel):
     id: UUID
     name: str
@@ -44,6 +58,9 @@ class ScanItemOut(BaseModel):
     buy_price: Optional[Decimal]
     expected_sell_price: Optional[Decimal]
     codes: list[str]
+    identifiers: list[str]  # of those codes, the ones our own labels carry
+    sizes: list[ScanSizeOut]
+    units: list[ScanUnitOut]  # numbered units that can be sold by their own sticker
     levels: list[LevelOut]
 
 
@@ -84,6 +101,8 @@ class LookupOut(BaseModel):
     matched_by: Optional[str]
     item: Optional[ScanItemOut]
     location: Optional[LocationOut]
+    size: Optional[str] = None
+    unit: Optional[ScanUnitOut] = None
 
 
 @router.get("/scan-index", response_model=ScanIndexOut)

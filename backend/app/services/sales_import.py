@@ -15,7 +15,8 @@ import hashlib
 import io
 import re
 import uuid
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timezone, tzinfo
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ _SYNONYMS = {
     "date": ["orderdate", "solddate", "dateofsale", "saledate", "datesold", "placedat", "orderplaced", "date", "created"],
     "title": ["listingtitle", "itemtitle", "itemname", "productname", "itemdescription", "title", "item", "description", "name", "product"],
     "order_id": ["orderid", "ordernumber", "transactionid", "salesid", "itemid", "listingid", "id"],
+    "line_id": ["lineitemid", "itemid", "listingid", "transactionid"],
     "gross": ["orderprice", "itemprice", "soldprice", "saleprice", "price", "totalprice", "subtotal", "itemtotal", "salesprice"],
     "net": ["netearnings", "netsellerproceeds", "totalearnings", "netproceeds", "earnings", "payout", "net", "youearned", "total"],
     "quantity": ["quantity", "qty"],
@@ -71,6 +73,7 @@ def _money(raw: str | None) -> Decimal | None:
 
 
 def _date(raw: str | None) -> datetime | None:
+    """Without a time zone when the file gives none: then it is the shop's own clock."""
     text = (raw or "").strip()
     if not text:
         return None
@@ -78,12 +81,12 @@ def _date(raw: str | None) -> datetime | None:
     for c in candidates:
         try:
             dt = datetime.fromisoformat(c)
-            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+            return dt
         except ValueError:
             pass
     for fmt in _DATE_FORMATS:
         try:
-            return datetime.strptime(text, fmt).replace(tzinfo=timezone.utc)
+            return datetime.strptime(text, fmt)
         except ValueError:
             continue
     return None
@@ -124,6 +127,7 @@ def parse_sales_csv(content: bytes) -> tuple[list[dict], list[dict], dict[str, s
             "date": _date(row.get(mapping["date"])) if "date" in mapping else None,
             "title": ((row.get(mapping["title"]) or "").strip() if "title" in mapping else "")[:200],
             "order_id": ((row.get(mapping["order_id"]) or "").strip() if "order_id" in mapping else "")[:200],
+            "line_id": ((row.get(mapping["line_id"]) or "").strip() if "line_id" in mapping else "")[:80],
             "gross": gross.quantize(Decimal("0.01")),
             "fee": fee.quantize(Decimal("0.01")),
             "quantity": int(qty_raw) if qty_raw.isdigit() and int(qty_raw) > 0 else 1,
@@ -131,29 +135,59 @@ def parse_sales_csv(content: bytes) -> tuple[list[dict], list[dict], dict[str, s
     return sales, errors, mapping
 
 
-def _external_id(platform: str, sale: dict) -> str:
-    if sale["order_id"]:
-        return sale["order_id"]
-    basis = f"{platform}|{sale['date'].isoformat() if sale['date'] else ''}|{sale['title']}|{sale['gross']}"
-    return "row:" + hashlib.sha256(basis.encode()).hexdigest()[:24]
+def _hash(basis: str) -> str:
+    return hashlib.sha256(basis.encode()).hexdigest()[:24]
 
 
-def import_sales(db: Session, user_id: uuid.UUID, platform: str, content: bytes, dry_run: bool) -> dict:
-    sales, errors, mapping = parse_sales_csv(content)
-    existing = {
-        ref for (ref,) in db.query(Transaction.external_reference_id)
-        .filter(Transaction.user_id == user_id, Transaction.source == platform,
-                Transaction.external_reference_id.isnot(None))
+def _row_id(platform: str, sale: dict) -> str:
+    date = sale["date"]
+    if date and not date.tzinfo:
+        date = date.replace(tzinfo=timezone.utc)
+    return "row:" + _hash(f"{platform}|{date.isoformat() if date else ''}|{sale['title']}|{sale['gross']}")
+
+
+def _new_rows(db: Session, user_id: uuid.UUID, platform: str, sales: list[dict]) -> tuple[list[tuple[str, dict]], int]:
+    """The rows not imported yet, each with an id that is the same in every export.
+
+    An order with several items has a row for each. A lone row is known by its order number,
+    the way every sale was saved before; rows sharing one add which item they are.
+    """
+    existing = dict(
+        db.query(Transaction.external_reference_id, Transaction.gross_amount)
+        .filter(Transaction.user_id == user_id, Transaction.source == platform, Transaction.external_reference_id.isnot(None))
         .all()
-    }
-    new, duplicates, seen = [], 0, set()
+    )
+    groups: dict[str, list[dict]] = defaultdict(list)
     for sale in sales:
-        ref = _external_id(platform, sale)
-        if ref in existing or ref in seen:
+        groups[sale["order_id"] or _row_id(platform, sale)].append(sale)
+    new, duplicates = [], 0
+    for order, rows in groups.items():
+        if not rows[0]["order_id"]:  # the same row twice in a file without ids is one sale
+            duplicates += len(rows) - 1
+            rows = rows[:1]
+        counted: dict[str, int] = defaultdict(int)
+        lines = []
+        for sale in rows:
+            which = sale["line_id"] or _hash(f"{sale['title']}|{sale['gross']}")[:12]
+            counted[which] += 1
+            lines.append((f"{order}/{which}" + (f"#{counted[which]}" if counted[which] > 1 else ""), sale))
+        if order in existing:  # saved under the order number alone: that was one of these rows
+            known = next((line for line in lines if line[1]["gross"] == existing[order]), lines[0])
+            lines.remove(known)
             duplicates += 1
-            continue
-        seen.add(ref)
-        new.append((ref, sale))
+        for ref, sale in lines:
+            if ref in existing:
+                duplicates += 1
+            else:
+                new.append((order if len(rows) == 1 else ref, sale))
+    return new, duplicates
+
+
+def import_sales(
+    db: Session, user_id: uuid.UUID, platform: str, content: bytes, dry_run: bool, zone: tzinfo = timezone.utc,
+) -> dict:
+    sales, errors, mapping = parse_sales_csv(content)
+    new, duplicates = _new_rows(db, user_id, platform, sales)
     if not dry_run:
         for ref, sale in new:
             note = f"{PLATFORMS[platform]} sale" + (f": {sale['title']}" if sale["title"] else "")
@@ -163,7 +197,7 @@ def import_sales(db: Session, user_id: uuid.UUID, platform: str, content: bytes,
                 net_amount=sale["gross"] - sale["fee"], quantity=sale["quantity"], notes=note[:500],
             )
             if sale["date"]:
-                txn.created_at = sale["date"]
+                txn.created_at = sale["date"] if sale["date"].tzinfo else sale["date"].replace(tzinfo=zone)
             db.add(txn)
         db.commit()
     return {
